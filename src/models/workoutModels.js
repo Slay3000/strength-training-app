@@ -1,3 +1,5 @@
+import { toLocalYMD, getWorkoutYMD } from '../utils/dateUtils'
+
 export class WorkoutDay {
     constructor(date, workouts = []) {
         this.date = date
@@ -128,11 +130,12 @@ export class WorkoutDay {
 
     /** Static helper — get most recent previous day before a given date */
     static getPreviousDay(allWorkouts, today = new Date()) {
-        const todayStr = today.toISOString().slice(0, 10)
+        const todayStr = toLocalYMD(today)
 
         // Group all workouts by date
         const grouped = allWorkouts.reduce((acc, w) => {
-            const d = new Date(w.created_at).toISOString().slice(0, 10)
+            const d = getWorkoutYMD(w)
+            if (!d) return acc
             if (!acc[d]) acc[d] = []
             acc[d].push(w)
             return acc
@@ -140,7 +143,7 @@ export class WorkoutDay {
 
         const prevDates = Object.keys(grouped)
             .filter((d) => d < todayStr)
-            .sort((a, b) => new Date(b) - new Date(a))
+            .sort((a, b) => b.localeCompare(a))
 
         const prevDate = prevDates[0]
         if (!prevDate) return null
@@ -163,7 +166,8 @@ export class WorkoutWeek {
     _groupByDay() {
         const map = {}
         this.workouts.forEach((w) => {
-            const d = new Date(w.created_at).toISOString().slice(0, 10)
+            const d = getWorkoutYMD(w)
+            if (!d) return
             if (!map[d]) map[d] = []
             map[d].push(w)
         })

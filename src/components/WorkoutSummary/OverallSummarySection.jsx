@@ -19,7 +19,12 @@ export default function OverallSummarySection({
     return (
         <div className="summary-section">
             <h2 className="collapsible-header" onClick={onToggle}>
-                Overall Summary ({toYMD(weekStartDate)} — {toYMD(today)})
+                <span>
+                    Overall Summary ({toYMD(weekStartDate)} — {toYMD(today)})
+                </span>
+                <span className="collapsible-header-toggle">
+                    {isOpen ? '-' : '+'}
+                </span>
             </h2>
 
             {isOpen && (

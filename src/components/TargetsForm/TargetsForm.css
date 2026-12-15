@@ -91,24 +91,24 @@
     color: var(--success); /* green */
 }
 
-/* Save button styled like WorkoutForm Add buttons */
+/* Save button styled cleanly with theme primary */
 .save-targets-btn {
     margin-top: 10px;
     padding: 12px 16px;
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 600;
     border: none;
     border-radius: 10px;
     cursor: pointer;
 
-    background: linear-gradient(135deg, #0077ff, #0099ff);
-    color: white;
-    box-shadow: 0 2px 6px rgba(0, 118, 255, 0.25);
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
     transition: all 0.18s ease-in-out;
 }
 
 .save-targets-btn:hover {
-    background: linear-gradient(135deg, #0066dd, #0088dd);
+    background: var(--primary-hover);
     transform: translateY(-1px);
 }
 

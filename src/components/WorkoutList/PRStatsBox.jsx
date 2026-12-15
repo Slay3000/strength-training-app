@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
 import { calculate1RM, calculateWilks } from '../../utils/fitnessCalc'
+import { getWorkoutYMD } from '../../utils/dateUtils'
 import { exerciseLineOptions } from '../../utils/chartOptions'
 
 // Collapsible box showing PR stats and 1RM progress graph for a single exercise
@@ -17,42 +19,45 @@ export default function PRStatsBox({
     bodyweight,
 }) {
     // Build daily estimated 1RM history for this exercise
-    const dailyE1RM = {}
-    if (exerciseId && workouts.length > 0) {
-        workouts
-            .filter((w) => w.exercise_id === exerciseId)
-            .forEach((w) => {
-                const ymd =
-                    w.ymd ||
-                    (w.created_at
-                        ? new Date(w.created_at).toISOString().slice(0, 10)
-                        : null)
-                if (ymd) {
-                    const e1rm = calculate1RM(w.weight, w.reps)
-                    dailyE1RM[ymd] = Math.max(dailyE1RM[ymd] || 0, e1rm)
-                }
-            })
-    }
+    const { sortedDates, chartValues, chartLabel, chartData } = useMemo(() => {
+        const dailyE1RM = {}
+        if (exerciseId && workouts.length > 0) {
+            workouts
+                .filter((w) => w.exercise_id === exerciseId)
+                .forEach((w) => {
+                    const ymd = getWorkoutYMD(w)
+                    if (ymd) {
+                        const e1rm = calculate1RM(w.weight, w.reps)
+                        dailyE1RM[ymd] = Math.max(dailyE1RM[ymd] || 0, e1rm)
+                    }
+                })
+        }
 
-    const sortedDates = Object.keys(dailyE1RM).sort()
-    const chartValues = sortedDates.map((d) => dailyE1RM[d])
-    const chartLabel = `${exerciseName || 'Exercise'} Est. 1RM (PR Over Time)`
+        const dates = Object.keys(dailyE1RM).sort()
+        const values = dates.map((d) => dailyE1RM[d])
+        const label = `${exerciseName || 'Exercise'} Est. 1RM (PR Over Time)`
 
-    const chartData = {
-        labels: sortedDates,
-        datasets: [
-            {
-                label: chartLabel,
-                borderColor: '#e31a1c',
-                backgroundColor: 'rgba(227, 26, 28, 0.18)',
-                data: chartValues,
-                fill: true,
-                tension: 0.3,
-                pointRadius: sortedDates.length > 15 ? 2 : 4,
-                pointBackgroundColor: '#e31a1c',
+        return {
+            sortedDates: dates,
+            chartValues: values,
+            chartLabel: label,
+            chartData: {
+                labels: dates,
+                datasets: [
+                    {
+                        label,
+                        borderColor: '#e31a1c',
+                        backgroundColor: 'rgba(227, 26, 28, 0.18)',
+                        data: values,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: dates.length > 15 ? 2 : 4,
+                        pointBackgroundColor: '#e31a1c',
+                    },
+                ],
             },
-        ],
-    }
+        }
+    }, [exerciseId, workouts, exerciseName])
 
     const wilksScore = bodyweight && setPR ? calculateWilks(bodyweight, setPR) : null
 

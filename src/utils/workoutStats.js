@@ -1,6 +1,12 @@
 // Workout stats computation utilities
 import { WorkoutDay, WorkoutWeek, WorkoutMonth } from '../models/workoutModels'
 import { calculate1RM } from './fitnessCalc'
+import {
+    toLocalYMD,
+    getWorkoutYMD,
+    parseLocalDate,
+    getMondayOfWeek,
+} from './dateUtils'
 
 /**
  * Computes per-section volume gaps between current week and 4-week rolling average.
@@ -14,12 +20,7 @@ export function computeSectionGaps(allWorkouts = []) {
     const totalWeight = (sets) =>
         sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0)
 
-    const today = new Date()
-    const dayOfWeek = today.getDay()
-    const diffToMonday = (dayOfWeek + 6) % 7
-    const currentWeekStart = new Date(today)
-    currentWeekStart.setDate(today.getDate() - diffToMonday)
-    currentWeekStart.setHours(0, 0, 0, 0)
+    const currentWeekStart = getMondayOfWeek(new Date())
 
     // Build 4 prior weekly buckets (Mon–Sun), excluding the current week
     const weeks = []
@@ -34,10 +35,13 @@ export function computeSectionGaps(allWorkouts = []) {
     // Current week volume per section
     const currentBySect = {}
     allWorkouts
-        .filter((w) => new Date(w.created_at) >= currentWeekStart)
+        .filter((w) => {
+            const d = parseLocalDate(getWorkoutYMD(w))
+            return d && d >= currentWeekStart
+        })
         .forEach((w) => {
             const section = w.exercises?.type ?? 'Unknown'
-            currentBySect[section] = (currentBySect[section] || [])
+            currentBySect[section] = currentBySect[section] || []
             currentBySect[section].push(w)
         })
 
@@ -49,9 +53,10 @@ export function computeSectionGaps(allWorkouts = []) {
     // Rolling 4-week averages per section
     const historicBySectByWeek = {} // section -> array of weekly totals (one per week)
     weeks.forEach(({ start, end }) => {
-        const weekWorkouts = allWorkouts.filter(
-            (w) => new Date(w.created_at) >= start && new Date(w.created_at) < end,
-        )
+        const weekWorkouts = allWorkouts.filter((w) => {
+            const d = parseLocalDate(getWorkoutYMD(w))
+            return d && d >= start && d < end
+        })
         const sectTotals = {}
         weekWorkouts.forEach((w) => {
             const section = w.exercises?.type ?? 'Unknown'
@@ -111,11 +116,7 @@ export function getExerciseVolumeTrend(workouts, exerciseId, n = 7) {
     // Aggregate volume per training day
     const dailyVolume = {}
     exWorkouts.forEach((w) => {
-        const ymd =
-            w.ymd ||
-            (w.created_at
-                ? new Date(w.created_at).toISOString().slice(0, 10)
-                : 'today')
+        const ymd = getWorkoutYMD(w) || 'today'
         dailyVolume[ymd] = (dailyVolume[ymd] || 0) + (w.weight || 0) * (w.reps || 0)
     })
 
@@ -132,11 +133,11 @@ export function computePrevStatsBySectionAndExercise(allWorkouts = []) {
         return { sections: {}, exercises: {}, weeklyAverages: {}, overall: {} }
     }
 
-    const getLocalDate = (d) => new Date(d).toISOString().slice(0, 10)
-    const todayStr = getLocalDate(new Date())
+    const todayStr = toLocalYMD(new Date())
 
     const byDate = allWorkouts.reduce((acc, w) => {
-        const date = getLocalDate(w.created_at)
+        const date = getWorkoutYMD(w)
+        if (!date) return acc
         acc[date] = acc[date] || []
         acc[date].push(w)
         return acc
@@ -152,22 +153,19 @@ export function computePrevStatsBySectionAndExercise(allWorkouts = []) {
     const dailyComparison = prevDay.compareTo(currDay)
 
     const today = new Date()
-    const dayOfWeek = today.getDay()
-    const monday = new Date(today)
-    monday.setDate(today.getDate() - ((dayOfWeek + 6) % 7))
-    monday.setHours(0, 0, 0, 0)
+    const monday = getMondayOfWeek(today)
 
     const oneWeekAgo = new Date(monday)
     oneWeekAgo.setDate(monday.getDate() - 7)
 
-    const thisWeekWorkouts = allWorkouts.filter(
-        (w) => new Date(w.created_at) >= monday,
-    )
-    const lastWeekWorkouts = allWorkouts.filter(
-        (w) =>
-            new Date(w.created_at) >= oneWeekAgo &&
-            new Date(w.created_at) < monday,
-    )
+    const thisWeekWorkouts = allWorkouts.filter((w) => {
+        const d = parseLocalDate(getWorkoutYMD(w))
+        return d && d >= monday
+    })
+    const lastWeekWorkouts = allWorkouts.filter((w) => {
+        const d = parseLocalDate(getWorkoutYMD(w))
+        return d && d >= oneWeekAgo && d < monday
+    })
 
     const thisWeek = new WorkoutWeek(monday, thisWeekWorkouts)
     const lastWeek = new WorkoutWeek(oneWeekAgo, lastWeekWorkouts)
@@ -231,12 +229,7 @@ export function computeWeeklySectionAverages(allWorkouts = []) {
             0,
         )
 
-    const today = new Date()
-    const dayOfWeek = today.getDay()
-    const diffToMonday = (dayOfWeek + 6) % 7
-    const currentWeekStart = new Date(today)
-    currentWeekStart.setDate(today.getDate() - diffToMonday)
-    currentWeekStart.setHours(0, 0, 0, 0)
+    const currentWeekStart = getMondayOfWeek(new Date())
 
     const previousWeekStart = new Date(currentWeekStart)
     previousWeekStart.setDate(currentWeekStart.getDate() - 7)
@@ -244,19 +237,21 @@ export function computeWeeklySectionAverages(allWorkouts = []) {
     previousWeekEnd.setMilliseconds(-1)
 
     const workoutsByDate = allWorkouts.reduce((acc, w) => {
-        const date = new Date(w.created_at).toISOString().slice(0, 10)
+        const date = getWorkoutYMD(w)
+        if (!date) return acc
         acc[date] = acc[date] || []
         acc[date].push(w)
         return acc
     }, {})
 
-    const currentWeekDates = Object.keys(workoutsByDate).filter(
-        (d) => new Date(d) >= currentWeekStart,
-    )
-    const previousWeekDates = Object.keys(workoutsByDate).filter(
-        (d) =>
-            new Date(d) >= previousWeekStart && new Date(d) <= previousWeekEnd,
-    )
+    const currentWeekDates = Object.keys(workoutsByDate).filter((d) => {
+        const parsed = parseLocalDate(d)
+        return parsed && parsed >= currentWeekStart
+    })
+    const previousWeekDates = Object.keys(workoutsByDate).filter((d) => {
+        const parsed = parseLocalDate(d)
+        return parsed && parsed >= previousWeekStart && parsed <= previousWeekEnd
+    })
 
     const sectionTotals = {}
     const sectionDays = {}

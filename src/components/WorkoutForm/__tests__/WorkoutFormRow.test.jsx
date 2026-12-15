@@ -65,5 +65,32 @@ describe('WorkoutFormRow Component', () => {
         fireEvent.click(screen.getByText('+5'))
         expect(onChangeField).toHaveBeenCalledWith('weight', '85')
     })
+
+    test('clear exercise button resets searchTerm and exerciseId and opens dropdown', () => {
+        const onSearchTermChange = jest.fn()
+        const onChangeField = jest.fn()
+        const onToggleDropdown = jest.fn()
+
+        render(
+            <WorkoutFormRow
+                row={{ exerciseId: 'ex-1', reps: '10', weight: '80' }}
+                searchTerm="Bench Press"
+                onSearchTermChange={onSearchTermChange}
+                isDropdownOpen={false}
+                onToggleDropdown={onToggleDropdown}
+                filteredDropdown={[]}
+                onSelectExercise={jest.fn()}
+                onChangeField={onChangeField}
+                onRemoveRow={jest.fn()}
+                canRemove={false}
+                stats={{ last: null }}
+            />,
+        )
+
+        fireEvent.click(screen.getByRole('button', { name: /Clear exercise/i }))
+        expect(onSearchTermChange).toHaveBeenCalledWith('')
+        expect(onChangeField).toHaveBeenCalledWith('exerciseId', '')
+        expect(onToggleDropdown).toHaveBeenCalledWith(true)
+    })
 })
 

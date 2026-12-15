@@ -1,9 +1,10 @@
 .topmenu {
-    width: 100%;
+    width: calc(100% + 2rem);
+    margin: 0 -1rem 1.25rem;
     box-sizing: border-box;
-    padding: 0.65rem 1rem;
-    background: #18191c;
-    border-bottom: 1px solid #282a30;
+    padding: 0.7rem 1.25rem;
+    background: rgba(20, 22, 26, 0.94);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     color: #fff;
     display: flex;
     justify-content: space-between;
@@ -11,8 +12,16 @@
     position: sticky;
     top: 0;
     z-index: 1000;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+@media (max-width: 600px) {
+    .topmenu {
+        width: calc(100% + 1rem);
+        margin: 0 -0.5rem 0.85rem;
+        padding: 0.55rem 0.85rem;
+    }
 }
 
 .topmenu-brand {

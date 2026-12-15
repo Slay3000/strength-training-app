@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { fetchExercises } from '../../services/exercisesService'
 import { getExerciseHistoryStats } from '../../utils/workoutStats'
 import WorkoutFormRow from './WorkoutFormRow'
@@ -7,7 +7,10 @@ import './WorkoutForm.css'
 export default function WorkoutForm({
     workouts,
     onAdd,
+    exercises: exercisesProp,
     hiddenExercises = [],
+    onNotify,
+    onCancelEdit,
 
     entries,
     setEntries,
@@ -16,18 +19,25 @@ export default function WorkoutForm({
     dropdownOpen,
     setDropdownOpen,
 }) {
-    const [exercises, setExercises] = useState([])
+    const [fetchedExercises, setFetchedExercises] = useState([])
+    const [formError, setFormError] = useState('')
     const containerRef = useRef(null)
+    const exercises = exercisesProp !== undefined ? exercisesProp : fetchedExercises
 
-    // Fetch exercises on mount
+    // Fetch exercises on mount only if not provided by parent
     useEffect(() => {
+        if (exercisesProp !== undefined) return
+        let isMounted = true
         async function loadExercises() {
             const { data, error } = await fetchExercises()
             if (error) console.error('Error fetching exercises:', error)
-            else setExercises(data || [])
+            else if (isMounted) setFetchedExercises(data || [])
         }
         loadExercises()
-    }, [])
+        return () => {
+            isMounted = false
+        }
+    }, [exercisesProp])
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -90,38 +100,59 @@ export default function WorkoutForm({
         setDropdownOpen(dropdowns)
     }
 
-    const handleSubmit = () => {
+    const isEditing = entries.some((e) => Boolean(e._editingId))
+
+    const handleSubmit = async () => {
+        setFormError('')
         for (let i = 0; i < entries.length; i++) {
             const { exerciseId, reps, weight } = entries[i]
-            if (!exerciseId || !reps || !weight) {
-                alert('Please fill all exercises, reps, and weight.')
+            const repsNum = Number(reps)
+            const weightNum = Number(weight)
+            if (
+                !exerciseId ||
+                reps === '' ||
+                weight === '' ||
+                Number.isNaN(repsNum) ||
+                repsNum <= 0 ||
+                Number.isNaN(weightNum) ||
+                weightNum < 0
+            ) {
+                const msg =
+                    'Please select an exercise and enter valid reps (> 0) and weight (>= 0).'
+                setFormError(msg)
+                if (onNotify) onNotify(msg, 'error')
                 return
             }
         }
 
-        onAdd(entries)
-        // Reset only reps for all rows, keep exercises and weights
-        setEntries(entries.map((e) => ({ ...e, reps: '' })))
+        const result = await onAdd(entries)
+        if (result === false) return
+        // Reset only reps for all rows, keep exercises and weights (unless edit handler reset state)
+        if (!isEditing) {
+            setEntries(entries.map((e) => ({ ...e, reps: '' })))
+        }
     }
 
-    // Filter visible exercises
-    const visibleExercises = exercises.filter(
-        (ex) => !hiddenExercises.includes(ex.id),
-    )
-
-    // Group exercises by type
-    const groupedExercises = visibleExercises.reduce((acc, ex) => {
-        const type = ex.type || 'Other'
-        if (!acc[type]) acc[type] = []
-        acc[type].push(ex)
-        return acc
-    }, {})
+    // Filter visible exercises and group by type
+    const groupedExercises = useMemo(() => {
+        const visibleExercises = exercises.filter(
+            (ex) => !hiddenExercises.includes(ex.id),
+        )
+        return visibleExercises.reduce((acc, ex) => {
+            const type = ex.type || 'Other'
+            if (!acc[type]) acc[type] = []
+            acc[type].push(ex)
+            return acc
+        }, {})
+    }, [exercises, hiddenExercises])
 
     return (
         <div className="workout-form" ref={containerRef}>
-            <button className="add-exercise-button" onClick={addRow}>
-                Add Exercise
-            </button>
+            {!isEditing && (
+                <button className="add-exercise-button" onClick={addRow}>
+                    Add Exercise
+                </button>
+            )}
 
             {entries.map((row, index) => {
                 const stats = getExerciseHistoryStats(workouts, row.exerciseId)
@@ -174,9 +205,29 @@ export default function WorkoutForm({
                 )
             })}
 
-            <button className="submit-button" onClick={handleSubmit}>
-                {entries.length === 1 ? 'Add' : 'Add Set'}
-            </button>
+            {formError && <div className="form-error-message">{formError}</div>}
+
+            <div className="form-submit-actions">
+                <button className="submit-button" onClick={handleSubmit}>
+                    {isEditing
+                        ? 'Save Changes'
+                        : entries.length === 1
+                          ? 'Add'
+                          : 'Add Set'}
+                </button>
+                {isEditing && onCancelEdit && (
+                    <button
+                        type="button"
+                        className="cancel-edit-button"
+                        onClick={() => {
+                            setFormError('')
+                            onCancelEdit()
+                        }}
+                    >
+                        Cancel Edit
+                    </button>
+                )}
+            </div>
         </div>
     )
 }

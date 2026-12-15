@@ -44,15 +44,53 @@
     width: 100%;
 }
 
+.exercise-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
 .exercise-input {
     width: 100%;
-    padding: 10px 12px;
+    padding: 10px 34px 10px 12px;
     border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--bg-input);
     color: var(--text);
     font-size: 15px;
     box-sizing: border-box;
+    transition: border-color 0.15s ease;
+}
+
+.exercise-input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.exercise-clear-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text-light);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.exercise-clear-btn:hover {
+    background: var(--border);
+    color: var(--text);
 }
 
 /* ================================================
@@ -75,6 +113,37 @@
     border-radius: 10px;
     box-shadow: var(--shadow-card);
     z-index: 100;
+}
+
+.dropdown-type {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-light);
+    padding: 6px 8px 4px;
+}
+
+.dropdown-item {
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background-color 0.12s ease, transform 0.12s ease;
+}
+
+.dropdown-item.selected {
+    background: var(--bg-soft);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.dropdown-empty {
+    padding: 10px;
+    text-align: center;
+    color: var(--text-light);
+    font-size: 0.88rem;
 }
 
 /* Group/Item styles remain unchanged */
@@ -103,8 +172,16 @@
     border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--bg-input);
+    color: var(--text);
     font-size: 15px;
     box-sizing: border-box;
+    transition: border-color 0.15s ease;
+}
+
+.reps-input:focus,
+.weight-input:focus {
+    outline: none;
+    border-color: var(--primary);
 }
 
 /* ================================================
@@ -143,24 +220,45 @@
 /* ================================================
    ADD + SUBMIT BUTTONS
 ================================================= */
-.add-exercise-button,
+.add-exercise-button {
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 14.5px;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1px dashed var(--border);
+    cursor: pointer;
+    background: var(--bg-soft);
+    color: var(--primary);
+    transition: all 0.15s ease;
+}
+
+.add-exercise-button:hover {
+    background: var(--border);
+    border-color: var(--primary);
+}
+
 .submit-button {
     width: 100%;
     padding: 12px 18px;
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 600;
     border-radius: 10px;
     border: none;
     cursor: pointer;
-    background: linear-gradient(135deg, #0077ff, #0099ff);
-    color: white;
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
     transition: all 0.15s ease;
 }
 
-.add-exercise-button:hover,
 .submit-button:hover {
-    background: linear-gradient(135deg, #0066dd, #0088dd);
+    background: var(--primary-hover);
     transform: translateY(-1px);
+}
+
+.submit-button:active {
+    transform: translateY(0);
 }
 
 .add-exercise-button::before {
@@ -170,65 +268,11 @@
 }
 
 /* -------------------------------------------------------------------
-   GLOBAL MOBILE FIXES
+   FORM ELEMENTS (SCOPED TO .workout-form)
 ------------------------------------------------------------------- */
 
-/* Prevent any horizontal scroll */
-html,
-body {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: hidden;
-    margin: 0;
-    padding: 0;
-}
-
-/* Normalize box model */
-* {
-    box-sizing: border-box;
-}
-
-/* Prevent any element from overflowing screen */
-* {
-    max-width: 100%;
-}
-
-/* Smooth mobile font rendering */
-body {
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    font-family: sans-serif;
-}
-
-/* -------------------------------------------------------------------
-   FORM ELEMENTS
-------------------------------------------------------------------- */
-
-form {
-    width: 100%;
-    padding: 16px;
-    margin: 0 auto;
-    max-width: 100%;
-}
-
-input,
-button,
-select {
-    width: 100%;
-    max-width: 100%;
-    padding: 10px;
-    margin-bottom: 12px;
-    font-size: 16px;
-}
-
-/* Better mobile tap targets */
-button {
-    cursor: pointer;
-    border-radius: 6px;
-}
-
-/* Fix for date input overflow on iOS */
-input[type='date'] {
+.workout-form input[type='number'],
+.workout-form input[type='text'] {
     font-size: 16px;
 }
 
@@ -464,5 +508,36 @@ video {
         font-size: 0.85rem;
         padding: 4px 6px;
     }
+}
+
+.form-error-message {
+    color: var(--danger);
+    background: rgba(220, 38, 38, 0.08);
+    border: 1px solid rgba(220, 38, 38, 0.25);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+    font-weight: 500;
+}
+
+.form-submit-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.cancel-edit-button {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.cancel-edit-button:hover {
+    background: var(--border);
 }
 

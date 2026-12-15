@@ -1,15 +1,20 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import {
     fetchExerciseTypes,
     insertExercise,
 } from '../../services/exercisesService'
 import './AddExerciseForm.css'
 
-export default function AddExerciseForm() {
+export default function AddExerciseForm({
+    exercises: exercisesProp,
+    onExerciseAdded,
+    onNotify,
+}) {
     const [name, setName] = useState('')
     const [type, setType] = useState('')
-    const [types, setTypes] = useState([])
+    const [fetchedTypes, setFetchedTypes] = useState([])
     const [errorMessage, setErrorMessage] = useState('')
+    const [successMessage, setSuccessMessage] = useState('')
 
     // Helper to capitalize first letter of each word
     function capitalizeWords(str) {
@@ -21,24 +26,37 @@ export default function AddExerciseForm() {
             .join(' ')
     }
 
-    // Fetch existing types from exercises table
+    const derivedTypes = useMemo(() => {
+        if (!Array.isArray(exercisesProp)) return null
+        return [...new Set(exercisesProp.map((d) => d.type).filter(Boolean))].sort()
+    }, [exercisesProp])
+
+    const types = derivedTypes || fetchedTypes
+
+    // Fetch existing types only if exercises prop isn't passed
     useEffect(() => {
+        if (exercisesProp !== undefined) return
+        let isMounted = true
         async function loadTypes() {
             const { data, error } = await fetchExerciseTypes()
             if (error) console.error(error)
-            else {
+            else if (isMounted) {
                 const uniqueTypes = [
-                    ...new Set(data.map((d) => d.type).filter(Boolean)),
+                    ...new Set((data || []).map((d) => d.type).filter(Boolean)),
                 ]
-                setTypes(uniqueTypes)
+                setFetchedTypes(uniqueTypes)
             }
         }
         loadTypes()
-    }, [])
+        return () => {
+            isMounted = false
+        }
+    }, [exercisesProp])
 
     async function handleAddExercise() {
         setErrorMessage('')
-        if (!name || !type) {
+        setSuccessMessage('')
+        if (!name.trim() || !type) {
             setErrorMessage('Please provide both exercise name and type.')
             return
         }
@@ -56,13 +74,16 @@ export default function AddExerciseForm() {
                 // unique_violation
                 setErrorMessage(`Exercise "${normalizedName}" already exists.`)
             } else {
-                setErrorMessage(
-                    'Failed to add exercise. See console for details.',
-                )
+                const msg = 'Failed to add exercise. Please try again.'
+                setErrorMessage(msg)
+                if (onNotify) onNotify(msg, 'error')
                 console.error(error)
             }
         } else {
-            alert(`Exercise "${normalizedName}" added!`)
+            const msg = `Exercise "${normalizedName}" added.`
+            setSuccessMessage(msg)
+            if (onNotify) onNotify(msg, 'success')
+            if (onExerciseAdded) await onExerciseAdded()
             setName('')
             setType('')
         }
@@ -90,6 +111,9 @@ export default function AddExerciseForm() {
 
             {errorMessage && (
                 <div className="error-message">{errorMessage}</div>
+            )}
+            {successMessage && (
+                <div className="success-message">{successMessage}</div>
             )}
         </div>
     )

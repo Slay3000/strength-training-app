@@ -145,18 +145,33 @@
     border-radius: 12px;
     padding: 14px 16px;
     box-shadow: var(--shadow-card);
-    margin-bottom: 16px;
+    margin-bottom: 4px;
 }
 
 .today-summary-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
 }
 
 .today-summary-stats .stats-block {
-    font-size: 15px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.92rem;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.today-summary-stats .stats-block strong {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-light);
+    font-weight: 700;
 }
 
 .daily-progress-container {
@@ -169,6 +184,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     font-size: 0.85rem;
     font-weight: 600;
     margin-bottom: 6px;
@@ -181,6 +197,7 @@
 .daily-progress-value {
     color: var(--text-light);
     font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .daily-progress-track {
@@ -228,6 +245,7 @@
 .set-metrics {
     font-size: 0.95rem;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 
 .set-pr-badge {
@@ -252,19 +270,82 @@
 }
 
 /* ================================================
-   EXERCISE HEADER & SPARKLINE
+   TYPE & EXERCISE CARDS
 ================================================= */
+.type-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.type-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+    padding: 2px 2px;
+}
+
+.type-header-badge {
+    display: inline-block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--primary);
+    background: rgba(37, 99, 235, 0.1);
+    border: 1px solid rgba(37, 99, 235, 0.22);
+    border-radius: 999px;
+    padding: 2px 10px;
+}
+
+.header-toggle {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-light);
+}
+
+.exercise-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
 .exercise-header {
     display: flex;
     align-items: center;
     gap: 8px;
     cursor: pointer;
     user-select: none;
+    padding: 2px 0;
 }
 
 .exercise-header-name {
     flex: 1 1 auto;
     font-weight: 600;
+    font-size: 0.98rem;
+    color: var(--text);
+}
+
+@media (max-width: 600px) {
+    .today-summary-stats {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .today-summary-stats .stats-block {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+    }
+
+    .exercise-card {
+        padding: 0.65rem 0.7rem;
+    }
 }
 
 .exercise-header-toggle {
@@ -305,4 +386,173 @@
         font-size: 13.5px;
     }
 }
+
+/* ================================================
+   HISTORY FILTERS & PAGINATION
+================================================= */
+.history-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+}
+
+.history-search-wrap {
+    position: relative;
+    flex: 1 1 200px;
+    display: flex;
+    align-items: center;
+}
+
+.history-search-input {
+    width: 100%;
+    padding: 8px 30px 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 0.92rem;
+    box-sizing: border-box;
+}
+
+.history-search-input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.history-search-clear {
+    position: absolute;
+    right: 6px;
+    background: transparent;
+    border: none;
+    color: var(--text-light);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+
+.history-search-clear:hover {
+    color: var(--text);
+    background: var(--border);
+}
+
+.history-type-select {
+    flex: 0 1 180px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 0.92rem;
+    cursor: pointer;
+}
+
+.history-type-select:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.history-reset-btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.history-reset-btn:hover {
+    background: var(--border);
+}
+
+.history-filter-status {
+    font-size: 0.82rem;
+    color: var(--text-light);
+    padding: 0 2px;
+}
+
+.history-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 4px;
+}
+
+.history-load-more-btn {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.history-load-more-btn:hover {
+    background: var(--border);
+}
+
+.set-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.delete-button.confirm-delete {
+    background: var(--danger);
+    color: #ffffff;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+.delete-button.confirm-delete:hover {
+    background: #b91c1c;
+    color: #ffffff;
+}
+
+.card-footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 2px;
+}
+
+.card-footer-actions .pr-toggle-button {
+    margin: 0;
+}
+
+.quick-repeat-button {
+    background: var(--bg-soft);
+    border: 1px solid var(--primary);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--primary);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.quick-repeat-button:hover {
+    background: var(--primary);
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    .history-type-select {
+        flex: 1 1 100%;
+    }
+}
+
 

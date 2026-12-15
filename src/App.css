@@ -2,17 +2,18 @@
    GLOBAL THEME (Light + Dark)
 ------------------------------------------------*/
 :root {
-    --bg: #f8fafc;
+    --bg: #f4f6f9;
     --bg-card: #ffffff;
+    --bg-input: #ffffff;
     --bg-soft: #f1f5f9;
 
-    --text: #1e293b;
+    --text: #0f172a;
     --text-light: #475569;
 
     --border: #e2e8f0;
 
     --primary: #2563eb;
-    --primary-hover: #1e4ecb;
+    --primary-hover: #1d4ed8;
 
     --danger: #dc2626;
     --success: #16a34a;
@@ -21,21 +22,22 @@
     --warning-bg: rgba(217, 119, 6, 0.1);
     --warning-border: rgba(217, 119, 6, 0.28);
 
-    --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.08);
+    --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
 
 /* Dark theme */
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #111214;
-        --bg-card: #1a1c1f;
-        --bg-input: #2a2c32; /* NEW — dedicated input background */
-        --bg-soft: #16181b;
+        --bg: #0e1013;
+        --bg-card: #17191d;
+        --bg-input: #22252b;
+        --bg-soft: #1d2026;
 
         --text: #f1f5f9;
-        --text-light: #cbd5e1;
+        --text-light: #94a3b8;
 
-        --border: #3b3f45;
+        --border: #2c313a;
 
         --primary: #3b82f6;
         --primary-hover: #2563eb;
@@ -44,7 +46,8 @@
         --warning-bg: rgba(251, 191, 36, 0.12);
         --warning-border: rgba(251, 191, 36, 0.3);
 
-        --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.55);
+        --focus-ring: 0 0 0 3px rgba(59, 130, 246, 0.24);
+        --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.45);
     }
 }
 /* ----------------------------------------------
@@ -56,9 +59,11 @@ body {
         'Inter',
         system-ui,
         -apple-system,
+        BlinkMacSystemFont,
         sans-serif;
     background: var(--bg);
     color: var(--text);
+    -webkit-font-smoothing: antialiased;
 }
 
 .app-container {
@@ -66,7 +71,7 @@ body {
     flex-direction: column;
     align-items: center;
     min-height: 100vh;
-    padding: 1rem;
+    padding: 0 1rem 2.5rem;
 }
 
 /* ----------------------------------------------
@@ -109,7 +114,8 @@ body {
     width: 100%;
     max-width: 900px;
     background: var(--bg-card);
-    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
     box-shadow: var(--shadow-card);
     padding: 1.5rem;
 }
@@ -198,40 +204,66 @@ body {
 
 .workout-date-card {
     background: var(--bg-soft);
-    border-radius: 8px;
-    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
 }
 
 .date-header {
-    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 0.98rem;
+    color: var(--text);
     cursor: pointer;
-    margin-bottom: 0.5rem;
+    user-select: none;
+    padding: 2px 0;
 }
 
 .workout-item-card {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     background: var(--bg-card);
-    border-radius: 6px;
-    padding: 0.5rem 0.8rem;
-    margin-top: 0.3rem;
+    border-radius: 8px;
+    padding: 0.6rem 0.85rem;
+    margin-top: 0.4rem;
     border: 1px solid var(--border);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    transition: border-color 0.15s ease;
+}
+
+.workout-item-card:hover {
+    border-color: var(--primary);
 }
 
 .delete-button,
 .edit-button {
     background: none;
     border: none;
-    color: var(--danger);
     font-weight: 600;
     cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+}
+
+.edit-button {
+    color: var(--primary);
+}
+
+.delete-button {
+    color: var(--danger);
 }
 
 .delete-button:hover,
 .edit-button:hover {
-    text-decoration: underline;
+    background: var(--bg-soft);
+    text-decoration: none;
 }
 
 /* ----------------------------------------------
@@ -251,6 +283,11 @@ body {
     text-align: center;
     margin-bottom: 16px;
     color: var(--text);
+}
+
+.summary-section h2.collapsible-header {
+    text-align: left;
+    margin-bottom: 0;
 }
 
 .summary-table {
@@ -465,12 +502,12 @@ body {
 /* Mobile global optimizations */
 @media (max-width: 600px) {
     .app-container {
-        padding: 0.5rem 0.4rem 2rem;
+        padding: 0 0.5rem 2rem;
     }
 
     .tab-content {
-        padding: 0.9rem 0.65rem;
-        border-radius: 10px;
+        padding: 0.9rem 0.7rem;
+        border-radius: 12px;
     }
 
     /* Prevent iOS auto-zoom on input focus */

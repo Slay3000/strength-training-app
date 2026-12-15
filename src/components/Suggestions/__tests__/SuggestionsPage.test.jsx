@@ -140,4 +140,83 @@ describe('SuggestionsPage Component', () => {
         expect(screen.getByText('Barbell Row')).toBeInTheDocument()
         expect(screen.getByText('Never')).toBeInTheDocument()
     })
+
+    test('filters out hiddenExercises, expands +more chips, and toggles on-track groups', async () => {
+        const mockExercises = [
+            { id: 1, name: 'Lat Pulldown', type: 'Back' },
+            { id: 2, name: 'Barbell Row', type: 'Back' },
+            { id: 3, name: 'Cable Row', type: 'Back' },
+            { id: 4, name: 'Pull Up', type: 'Back' },
+            { id: 5, name: 'T-Bar Row', type: 'Back' },
+            { id: 6, name: 'Hidden Machine', type: 'Back' },
+            { id: 7, name: 'Bench Press', type: 'Chest' },
+        ]
+
+        const now = new Date()
+        const dayOfWeek = now.getDay()
+        const diffToMonday = (dayOfWeek + 6) % 7
+        const monday = new Date(now)
+        monday.setDate(now.getDate() - diffToMonday)
+        monday.setHours(12, 0, 0, 0)
+
+        const twoWeeksAgo = new Date(monday)
+        twoWeeksAgo.setDate(monday.getDate() - 14)
+
+        const workouts = [
+            // Back: avg 1000, this week 200 (lagging)
+            {
+                exercise_id: 1,
+                created_at: twoWeeksAgo.toISOString(),
+                exercises: { type: 'Back', name: 'Lat Pulldown' },
+                weight: 100,
+                reps: 40,
+            },
+            {
+                exercise_id: 1,
+                created_at: monday.toISOString(),
+                exercises: { type: 'Back', name: 'Lat Pulldown' },
+                weight: 100,
+                reps: 2,
+            },
+            // Chest: avg 500, this week 600 (on track)
+            {
+                exercise_id: 7,
+                created_at: twoWeeksAgo.toISOString(),
+                exercises: { type: 'Chest', name: 'Bench Press' },
+                weight: 100,
+                reps: 20,
+            },
+            {
+                exercise_id: 7,
+                created_at: monday.toISOString(),
+                exercises: { type: 'Chest', name: 'Bench Press' },
+                weight: 100,
+                reps: 6,
+            },
+        ]
+
+        render(
+            <SuggestionsPage
+                workouts={workouts}
+                exercises={mockExercises}
+                hiddenExercises={[6]}
+            />,
+        )
+
+        // Should skip fetch when exercises prop is passed and render immediately
+        expect(screen.getByText(/Today's Suggestions/i)).toBeInTheDocument()
+        expect(screen.queryByText('Hidden Machine')).not.toBeInTheDocument()
+
+        // 4 visible neglected Back exercises -> 3 shown initially + "+1 more" button
+        const moreBtn = screen.getByRole('button', { name: /\+1 more/i })
+        fireEvent.click(moreBtn)
+        expect(screen.getByRole('button', { name: /Show less/i })).toBeInTheDocument()
+
+        // On-track Chest is collapsed by default
+        expect(screen.queryByText('Bench Press')).not.toBeInTheDocument()
+        fireEvent.click(
+            screen.getByRole('button', { name: /Show on-track muscle groups \(1\)/i }),
+        )
+        expect(screen.getByText('Bench Press')).toBeInTheDocument()
+    })
 })

@@ -1,24 +1,37 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { fetchExercises } from '../../services/exercisesService'
 import './Preferences.css'
 
-export default function Preferences({ hiddenExercises, setHiddenExercises, onBodyweightChange }) {
-    const [exercises, setExercises] = useState([])
+export default function Preferences({
+    exercises: exercisesProp,
+    hiddenExercises,
+    setHiddenExercises,
+    onBodyweightChange,
+}) {
+    const [fetchedExercises, setFetchedExercises] = useState([])
     const [openType, setOpenType] = useState(null) // which type's dropdown is open
     const dropdownRef = useRef(null)
+
+    const exercises =
+        exercisesProp !== undefined ? exercisesProp : fetchedExercises
 
     const [bodyweight, setBodyweight] = useState(
         () => localStorage.getItem('bodyweight_kg') || '',
     )
 
     useEffect(() => {
+        if (exercisesProp !== undefined) return
+        let isMounted = true
         async function loadExercises() {
             const { data, error } = await fetchExercises()
             if (error) console.error(error)
-            else setExercises(data || [])
+            else if (isMounted) setFetchedExercises(data || [])
         }
         loadExercises()
-    }, [])
+        return () => {
+            isMounted = false
+        }
+    }, [exercisesProp])
 
     const toggleExercise = (id) => {
         if (hiddenExercises.includes(id)) {
@@ -29,11 +42,15 @@ export default function Preferences({ hiddenExercises, setHiddenExercises, onBod
     }
 
     // Group exercises by type
-    const grouped = exercises.reduce((acc, ex) => {
-        if (!acc[ex.type]) acc[ex.type] = []
-        acc[ex.type].push(ex)
-        return acc
-    }, {})
+    const grouped = useMemo(
+        () =>
+            exercises.reduce((acc, ex) => {
+                if (!acc[ex.type]) acc[ex.type] = []
+                acc[ex.type].push(ex)
+                return acc
+            }, {}),
+        [exercises],
+    )
 
     // Close dropdown when clicked outside
     useEffect(() => {
@@ -62,56 +79,84 @@ export default function Preferences({ hiddenExercises, setHiddenExercises, onBod
     }
 
     return (
-        <div className="preferences-container">
-            <div className="preference-row" style={{ marginBottom: '16px' }}>
-                <label htmlFor="bodyweight-input" style={{ fontWeight: 600, marginRight: '8px' }}>
-                    Bodyweight (kg):
-                </label>
-                <input
-                    id="bodyweight-input"
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    value={bodyweight}
-                    onChange={handleBodyweightChange}
-                    placeholder="e.g. 80"
-                    style={{ width: '100px' }}
-                />
+        <div className="preferences-container" ref={dropdownRef}>
+            <div className="preference-card">
+                <div className="preference-row">
+                    <label htmlFor="bodyweight-input" className="preference-label">
+                        Bodyweight (kg)
+                    </label>
+                    <input
+                        id="bodyweight-input"
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        className="preference-number-input"
+                        value={bodyweight}
+                        onChange={handleBodyweightChange}
+                        placeholder="e.g. 80"
+                    />
+                </div>
             </div>
 
-            {Object.entries(grouped).map(([type, exs]) => (
-                <div
-                    key={type}
-                    className="exercise-type-dropdown"
-                    ref={dropdownRef}
-                >
+            <div className="preferences-exercises-header">
+                <h3>Visible Exercises</h3>
+                {hiddenExercises.length > 0 && (
                     <button
-                        className="dropdown-toggle"
-                        onClick={() =>
-                            setOpenType(openType === type ? null : type)
-                        }
+                        type="button"
+                        className="preferences-reset-btn"
+                        onClick={() => setHiddenExercises([])}
                     >
-                        {type}
+                        Show all ({hiddenExercises.length} hidden)
                     </button>
+                )}
+            </div>
 
-                    {openType === type && (
-                        <div className="dropdown-menu">
-                            {exs.map((ex) => (
-                                <label key={ex.id} className="dropdown-item">
-                                    <input
-                                        type="checkbox"
-                                        checked={
-                                            !hiddenExercises.includes(ex.id)
-                                        }
-                                        onChange={() => toggleExercise(ex.id)}
-                                    />
-                                    {ex.name}
-                                </label>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            ))}
+            {Object.entries(grouped).map(([type, exs]) => {
+                const hiddenCount = exs.filter((ex) =>
+                    hiddenExercises.includes(ex.id),
+                ).length
+                const isOpen = openType === type
+                return (
+                    <div key={type} className="exercise-type-dropdown">
+                        <button
+                            type="button"
+                            className="dropdown-toggle"
+                            onClick={() => setOpenType(isOpen ? null : type)}
+                        >
+                            <span>
+                                {type}
+                                {hiddenCount > 0 && (
+                                    <span className="preferences-hidden-tag">
+                                        {hiddenCount} hidden
+                                    </span>
+                                )}
+                            </span>
+                            <span className="preferences-toggle-icon">
+                                {isOpen ? '-' : '+'}
+                            </span>
+                        </button>
+
+                        {isOpen && (
+                            <div className="dropdown-menu">
+                                {exs.map((ex) => (
+                                    <label key={ex.id} className="dropdown-item">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                !hiddenExercises.includes(ex.id)
+                                            }
+                                            onChange={() =>
+                                                toggleExercise(ex.id)
+                                            }
+                                        />
+                                        {ex.name}
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )
+            })}
         </div>
     )
 }

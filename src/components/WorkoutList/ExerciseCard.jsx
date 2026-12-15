@@ -1,4 +1,6 @@
+import { useMemo, useState, useEffect, useRef } from 'react'
 import { getPRSetIds, getExerciseVolumeTrend } from '../../utils/workoutStats'
+import { getWorkoutYMD } from '../../utils/dateUtils'
 import PRStatsBox from './PRStatsBox'
 import { Line } from 'react-chartjs-2'
 
@@ -18,11 +20,7 @@ function computePRStats(workouts, exerciseId, todaySets) {
 
     const dailyTotals = {}
     all.forEach((w) => {
-        const ymd =
-            w.ymd ||
-            (w.created_at
-                ? new Date(w.created_at).toISOString().slice(0, 10)
-                : 'today')
+        const ymd = getWorkoutYMD(w) || 'today'
         dailyTotals[ymd] =
             (dailyTotals[ymd] || 0) + (w.weight || 0) * (w.reps || 0)
     })
@@ -50,55 +48,91 @@ export default function ExerciseCard({
     hideDate,
     onEdit,
     onDelete,
+    onQuickRepeat,
     openPR,
     setOpenPR,
     collapsed,
     onToggle,
     bodyweight,
 }) {
+    const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+    const confirmTimerRef = useRef(null)
+
+    useEffect(() => {
+        return () => {
+            if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+        }
+    }, [])
+
+    const handleDeleteClick = (setId) => {
+        if (confirmDeleteId === setId) {
+            if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+            setConfirmDeleteId(null)
+            onDelete(setId)
+            return
+        }
+        if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current)
+        setConfirmDeleteId(setId)
+        confirmTimerRef.current = setTimeout(() => {
+            setConfirmDeleteId(null)
+        }, 3000)
+    }
     const totalReps = sets.reduce((s, x) => s + (x.reps || 0), 0)
     const bestSet = sets.reduce(
         (m, x) => Math.max(m, (x.weight || 0) * (x.reps || 0)),
         0,
     )
     const exerciseId = sets[0]?.exercise_id
-    const { setPR, exercisePR, todayLoad, progress, remaining } =
-        computePRStats(workouts, exerciseId, sets)
+    const { setPR, exercisePR, todayLoad, progress, remaining } = useMemo(
+        () => computePRStats(workouts, exerciseId, sets),
+        [workouts, exerciseId, sets],
+    )
 
     // Volume trend for sparkline (last 7 sessions)
-    const volumeTrend = getExerciseVolumeTrend(workouts, exerciseId, 7)
-    const sparklineData = {
-        labels: volumeTrend.map((_, i) => i),
-        datasets: [
-            {
-                data: volumeTrend,
-                borderColor: '#3b82f6',
-                borderWidth: 1.5,
-                pointRadius: 0,
-                tension: 0.3,
-                fill: false,
+    const volumeTrend = useMemo(
+        () => getExerciseVolumeTrend(workouts, exerciseId, 7),
+        [workouts, exerciseId],
+    )
+    const sparklineData = useMemo(
+        () => ({
+            labels: volumeTrend.map((_, i) => i),
+            datasets: [
+                {
+                    data: volumeTrend,
+                    borderColor: '#3b82f6',
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    tension: 0.3,
+                    fill: false,
+                },
+            ],
+        }),
+        [volumeTrend],
+    )
+    const sparklineOptions = useMemo(
+        () => ({
+            responsive: false,
+            animation: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { enabled: false },
             },
-        ],
-    }
-    const sparklineOptions = {
-        responsive: false,
-        animation: false,
-        plugins: {
-            legend: { display: false },
-            tooltip: { enabled: false },
-        },
-        scales: {
-            x: { display: false },
-            y: { display: false },
-        },
-    }
+            scales: {
+                x: { display: false },
+                y: { display: false },
+            },
+        }),
+        [],
+    )
 
     // Identify which set (if any) achieved a PR over prior workouts
-    const todaySetIds = new Set(sets.map((s) => s.id))
-    const priorWorkouts = workouts.filter(
-        (w) => w.exercise_id === exerciseId && !todaySetIds.has(w.id),
-    )
-    const { weightPRSetIds, e1RMPRSetIds } = getPRSetIds(sets, priorWorkouts)
+    const { weightPRSetIds, e1RMPRSetIds } = useMemo(() => {
+        const todaySetIds = new Set(sets.map((s) => s.id))
+        const priorWorkouts = workouts.filter(
+            (w) => w.exercise_id === exerciseId && !todaySetIds.has(w.id),
+        )
+        return getPRSetIds(sets, priorWorkouts)
+    }, [sets, workouts, exerciseId])
 
     return (
         <div className="exercise-card">
@@ -152,18 +186,26 @@ export default function ExerciseCard({
                                     )}
                                 </div>
                                 {hideDate && (
-                                    <div className="flex gap-2">
+                                    <div className="set-actions">
                                         <button
+                                            type="button"
                                             onClick={() => onEdit(s)}
                                             className="edit-button"
                                         >
                                             Edit
                                         </button>
                                         <button
-                                            onClick={() => onDelete(s.id)}
-                                            className="delete-button"
+                                            type="button"
+                                            onClick={() => handleDeleteClick(s.id)}
+                                            className={`delete-button${
+                                                confirmDeleteId === s.id
+                                                    ? ' confirm-delete'
+                                                    : ''
+                                            }`}
                                         >
-                                            Delete
+                                            {confirmDeleteId === s.id
+                                                ? 'Confirm?'
+                                                : 'Delete'}
                                         </button>
                                     </div>
                                 )}
@@ -172,17 +214,31 @@ export default function ExerciseCard({
                     })}
 
                     {hideDate && (
-                        <button
-                            className="pr-toggle-button"
-                            onClick={() =>
-                                setOpenPR((prev) => ({
-                                    ...prev,
-                                    [exKey]: !prev[exKey],
-                                }))
-                            }
-                        >
-                            {openPR[exKey] ? 'Hide Stats' : 'Show Stats'}
-                        </button>
+                        <div className="card-footer-actions">
+                            <button
+                                type="button"
+                                className="pr-toggle-button"
+                                onClick={() =>
+                                    setOpenPR((prev) => ({
+                                        ...prev,
+                                        [exKey]: !prev[exKey],
+                                    }))
+                                }
+                            >
+                                {openPR[exKey] ? 'Hide Stats' : 'Show Stats'}
+                            </button>
+
+                            {onQuickRepeat && sets.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="quick-repeat-button"
+                                    onClick={() => onQuickRepeat(sets[0])}
+                                    title="Log another set with the same reps and weight"
+                                >
+                                    +1 Set ({sets[0].reps} × {sets[0].weight} kg)
+                                </button>
+                            )}
+                        </div>
                     )}
 
                     {hideDate && openPR[exKey] && (

@@ -56,7 +56,10 @@ export default function ACWRSection({ workouts, openSections, toggleSection }) {
                     className="collapsible-header"
                     onClick={() => toggleSection('acwrBySection')}
                 >
-                    ACWR by Section
+                    <span>ACWR by Section</span>
+                    <span className="collapsible-header-toggle">
+                        {openSections.acwrBySection ? '-' : '+'}
+                    </span>
                 </h2>
                 {openSections.acwrBySection && (
                     <div className="exercise-breakdown">

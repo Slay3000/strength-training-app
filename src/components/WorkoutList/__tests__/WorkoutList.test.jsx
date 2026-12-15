@@ -1,5 +1,5 @@
-import { groupWorkouts } from '../WorkoutList'
-import { render, screen } from '@testing-library/react'
+import WorkoutList, { groupWorkouts } from '../WorkoutList'
+import { render, screen, fireEvent } from '@testing-library/react'
 import TodaySummaryBar from '../TodaySummaryBar'
 import ExerciseCard from '../ExerciseCard'
 
@@ -269,5 +269,111 @@ describe('ExerciseCard Component', () => {
         )
 
         expect(container.querySelector('.exercise-sparkline')).toBeInTheDocument()
+    })
+
+    test('requires two-tap confirmation before deleting and supports quick repeat', () => {
+        const onDelete = jest.fn()
+        const onQuickRepeat = jest.fn()
+        const sets = [
+            { id: 101, reps: 8, weight: 90, exercise_id: 'ex-1' },
+        ]
+
+        render(
+            <ExerciseCard
+                name="Bench Press"
+                sets={sets}
+                exKey="2026-10-23-Chest-Bench Press"
+                workouts={sets}
+                hideDate={true}
+                onEdit={jest.fn()}
+                onDelete={onDelete}
+                onQuickRepeat={onQuickRepeat}
+                openPR={{}}
+                setOpenPR={jest.fn()}
+                collapsed={false}
+                onToggle={jest.fn()}
+            />,
+        )
+
+        // First tap switches Delete -> Confirm? without deleting yet
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+        expect(onDelete).not.toHaveBeenCalled()
+        const confirmBtn = screen.getByRole('button', { name: 'Confirm?' })
+        fireEvent.click(confirmBtn)
+        expect(onDelete).toHaveBeenCalledWith(101)
+
+        // Quick repeat calls onQuickRepeat with latest set
+        fireEvent.click(screen.getByRole('button', { name: /\+1 Set \(8 × 90 kg\)/i }))
+        expect(onQuickRepeat).toHaveBeenCalledWith(sets[0])
+    })
+})
+
+describe('WorkoutList History Filter and Pagination', () => {
+    test('filters history by search term and muscle type and resets cleanly', () => {
+        const workouts = [
+            {
+                id: 1,
+                ymd: '2026-10-23',
+                exercise_id: 'ex-1',
+                exercises: { type: 'Chest', name: 'Bench Press' },
+                weight: 100,
+                reps: 5,
+            },
+            {
+                id: 2,
+                ymd: '2026-10-22',
+                exercise_id: 'ex-2',
+                exercises: { type: 'Back', name: 'Lat Pulldown' },
+                weight: 70,
+                reps: 10,
+            },
+        ]
+
+        render(<WorkoutList workouts={workouts} hideDate={false} />)
+
+        expect(screen.getByText('Bench Press')).toBeInTheDocument()
+        expect(screen.getByText('Lat Pulldown')).toBeInTheDocument()
+
+        const searchInput = screen.getByLabelText(/Search workout history/i)
+        fireEvent.change(searchInput, { target: { value: 'lat' } })
+
+        expect(screen.queryByText('Bench Press')).not.toBeInTheDocument()
+        expect(screen.getByText('Lat Pulldown')).toBeInTheDocument()
+        expect(screen.getByText(/Showing 1 set across 1 day/i)).toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+        expect(screen.getByText('Bench Press')).toBeInTheDocument()
+
+        const typeSelect = screen.getByLabelText(/Filter by muscle group/i)
+        fireEvent.change(typeSelect, { target: { value: 'Chest' } })
+        expect(screen.getByText('Bench Press')).toBeInTheDocument()
+        expect(screen.queryByText('Lat Pulldown')).not.toBeInTheDocument()
+    })
+
+    test('paginates history days beyond 14 and expands on Show more', () => {
+        const workouts = Array.from({ length: 16 }, (_, i) => {
+            const day = String(i + 1).padStart(2, '0')
+            return {
+                id: i + 1,
+                ymd: `2026-10-${day}`,
+                exercise_id: 'ex-1',
+                exercises: { type: 'Chest', name: 'Bench Press' },
+                weight: 80,
+                reps: 8,
+            }
+        })
+
+        render(<WorkoutList workouts={workouts} hideDate={false} />)
+
+        // Most recent 14 days shown (2026-10-16 down to 2026-10-03), 2 older days hidden
+        expect(screen.getByText(/2026-10-16/)).toBeInTheDocument()
+        expect(screen.queryByText(/2026-10-01/)).not.toBeInTheDocument()
+
+        const showMoreBtn = screen.getByRole('button', {
+            name: /Show more \(2 older days\)/i,
+        })
+        fireEvent.click(showMoreBtn)
+
+        expect(screen.getByText(/2026-10-01/)).toBeInTheDocument()
     })
 })

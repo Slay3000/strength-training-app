@@ -35,7 +35,10 @@ export default function RecoveryScoreSection({ recoveryStats, openSections, togg
                     className="collapsible-header"
                     onClick={() => toggleSection('recoveryBySection')}
                 >
-                    Recovery Score by Section
+                    <span>Recovery Score by Section</span>
+                    <span className="collapsible-header-toggle">
+                        {openSections.recoveryBySection ? '-' : '+'}
+                    </span>
                 </h2>
                 {openSections.recoveryBySection && (
                     <div className="exercise-breakdown">

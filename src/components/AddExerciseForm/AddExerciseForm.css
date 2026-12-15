@@ -85,6 +85,18 @@
     transform: scale(0.97);
 }
 
+.error-message {
+    color: var(--danger);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.success-message {
+    color: var(--success);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
 /* Mobile layout fix */
 @media (max-width: 480px) {
     .add-exercise-form {

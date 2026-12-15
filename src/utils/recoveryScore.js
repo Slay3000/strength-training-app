@@ -1,3 +1,5 @@
+import { toLocalYMD } from './dateUtils'
+
 // Helper function to determine label and color based on score
 export const getLabelAndColorForScore = (score) => {
     let label = 'Excellent'
@@ -247,11 +249,12 @@ export const computeACWR = (allWorkouts = []) => {
         if (date >= cutoff7)  acute.push({ date, volume, type: w.exercises?.type || 'Unknown' })
     }
 
-    // Sum volumes by day bucket (keyed to YYYY-MM-DD)
+    // Sum volumes by day bucket (keyed to local YYYY-MM-DD)
     const dailySum = (sets) => {
         const byDay = {}
         for (const s of sets) {
-            const key = s.date.toISOString().slice(0, 10)
+            const key = toLocalYMD(s.date)
+            if (!key) continue
             byDay[key] = (byDay[key] || 0) + s.volume
         }
         return byDay

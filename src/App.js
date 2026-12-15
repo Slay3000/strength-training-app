@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 
 // hooks
 import { useAuth } from './hooks/useAuth'
@@ -14,6 +14,7 @@ import {
     fetchMuscleTargets,
     saveMuscleTargets,
 } from './services/muscleTargetsService'
+import { fetchExercises } from './services/exercisesService'
 
 // helpers
 import {
@@ -26,6 +27,7 @@ import {
     computeTargetProportions,
 } from './utils/muscleStats'
 import { computeTrainingTips } from './utils/tips'
+import { toLocalYMD } from './utils/dateUtils'
 
 // components
 import TopMenu from './components/TopMenu'
@@ -37,16 +39,32 @@ import AddExerciseForm from './components/AddExerciseForm'
 import TargetsForm from './components/TargetsForm'
 import LoginForm from './components/LoginForm'
 import SuggestionsPage from './components/Suggestions'
+import ToastContainer from './components/Toast'
+import RestTimer from './components/RestTimer'
 
 import './App.css'
+
+function loadStoredHiddenExercises() {
+    try {
+        const raw = localStorage.getItem('hidden_exercises')
+        if (!raw) return []
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed : []
+    } catch {
+        return []
+    }
+}
 
 export default function App() {
     const { userId: USER_ID, loading } = useAuth()
 
     const [workouts, setWorkouts] = useState([])
+    const [exercises, setExercises] = useState([])
     const [muscleTargets, setMuscleTargets] = useState({})
     const [dataLoading, setDataLoading] = useState(true)
-    const [hiddenExercises, setHiddenExercises] = useState([])
+    const [hiddenExercises, setHiddenExercises] = useState(
+        loadStoredHiddenExercises,
+    )
     const [bodyweight, setBodyweight] = useState(
         () => Number(localStorage.getItem('bodyweight_kg')) || null,
     )
@@ -62,6 +80,49 @@ export default function App() {
 
     const [showWorkoutTip, setShowWorkoutTip] = useState(true)
     const [showThisWeekTip, setShowThisWeekTip] = useState(true)
+    const [restTimerTrigger, setRestTimerTrigger] = useState(0)
+
+    // Non-blocking toast notifications
+    const [toasts, setToasts] = useState([])
+    const toastTimersRef = useRef({})
+
+    const dismissToast = useCallback((id) => {
+        if (toastTimersRef.current[id]) {
+            clearTimeout(toastTimersRef.current[id])
+            delete toastTimersRef.current[id]
+        }
+        setToasts((prev) => prev.filter((t) => t.id !== id))
+    }, [])
+
+    const addToast = useCallback(
+        (message, type = 'info') => {
+            const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+            setToasts((prev) => [...prev, { id, message, type }])
+            toastTimersRef.current[id] = setTimeout(() => {
+                dismissToast(id)
+            }, 3500)
+        },
+        [dismissToast],
+    )
+
+    useEffect(() => {
+        const timers = toastTimersRef.current
+        return () => {
+            Object.values(timers).forEach(clearTimeout)
+        }
+    }, [])
+
+    // Persist hidden exercises in localStorage
+    useEffect(() => {
+        try {
+            localStorage.setItem(
+                'hidden_exercises',
+                JSON.stringify(hiddenExercises),
+            )
+        } catch (err) {
+            console.error('Failed to persist hidden exercises:', err)
+        }
+    }, [hiddenExercises])
 
     // Sync bodyweight when Preferences updates localStorage (same-tab writes)
     useEffect(() => {
@@ -73,8 +134,18 @@ export default function App() {
         return () => window.removeEventListener('storage', handleStorage)
     }, [])
 
+    const refreshExercises = useCallback(async () => {
+        const { data, error } = await fetchExercises()
+        if (error) {
+            console.error('Error fetching exercises:', error)
+            addToast('Failed to load exercises.', 'error')
+            return
+        }
+        setExercises(data || [])
+    }, [addToast])
+
     // -----------------------------------------------------------
-    // LOAD WORKOUTS + MUSCLE TARGETS
+    // LOAD WORKOUTS + MUSCLE TARGETS + EXERCISES
     // -----------------------------------------------------------
     useEffect(() => {
         if (!USER_ID) {
@@ -87,32 +158,52 @@ export default function App() {
         async function loadData() {
             setDataLoading(true)
             try {
-                // Workouts
-                const { data: workoutsData } = await fetchWorkouts(USER_ID)
-                if (isMounted) {
-                    setWorkouts(workoutsData || [])
-                }
+                const [workoutsRes, targetsRes, exercisesRes] =
+                    await Promise.all([
+                        fetchWorkouts(USER_ID),
+                        fetchMuscleTargets(USER_ID),
+                        fetchExercises(),
+                    ])
 
-                // Targets
-                const { data: targets } = await fetchMuscleTargets(USER_ID)
-                if (isMounted) {
-                    if (targets?.length > 0) {
-                        setMuscleTargets(
-                            Object.fromEntries(
-                                targets.map((t) => [t.muscle, t.ratio]),
-                            ),
-                        )
-                    } else {
-                        const defaults = {
-                            Legs: 2.0,
-                            Back: 1.0,
-                            Chest: 1.0,
-                            Arms: 0.5,
-                            Shoulders: 0.5,
-                        }
-                        setMuscleTargets(defaults)
-                        await saveMuscleTargets(USER_ID, defaults)
+                if (!isMounted) return
+
+                if (workoutsRes?.error) {
+                    console.error('Error fetching workouts:', workoutsRes.error)
+                    addToast('Failed to load workout history.', 'error')
+                }
+                setWorkouts(workoutsRes?.data || [])
+
+                if (exercisesRes?.error) {
+                    console.error(
+                        'Error fetching exercises:',
+                        exercisesRes.error,
+                    )
+                    addToast('Failed to load exercises list.', 'error')
+                }
+                setExercises(exercisesRes?.data || [])
+
+                if (targetsRes?.error) {
+                    console.error(
+                        'Error fetching muscle targets:',
+                        targetsRes.error,
+                    )
+                    addToast('Failed to load muscle targets.', 'error')
+                } else if (targetsRes?.data?.length > 0) {
+                    setMuscleTargets(
+                        Object.fromEntries(
+                            targetsRes.data.map((t) => [t.muscle, t.ratio]),
+                        ),
+                    )
+                } else {
+                    const defaults = {
+                        Legs: 2.0,
+                        Back: 1.0,
+                        Chest: 1.0,
+                        Arms: 0.5,
+                        Shoulders: 0.5,
                     }
+                    setMuscleTargets(defaults)
+                    await saveMuscleTargets(USER_ID, defaults)
                 }
             } finally {
                 if (isMounted) {
@@ -126,7 +217,55 @@ export default function App() {
         return () => {
             isMounted = false
         }
-    }, [USER_ID])
+    }, [USER_ID, addToast])
+
+    // -----------------------------------------------------------
+    // MEMOIZED CALCULATIONS
+    // -----------------------------------------------------------
+    const today = toLocalYMD(new Date())
+
+    const todayLoad = useMemo(
+        () => computeTodayLoad(workouts, today),
+        [workouts, today],
+    )
+
+    const prevStats = useMemo(
+        () => computePrevStatsBySectionAndExercise(workouts),
+        [workouts],
+    )
+
+    const weeklyAverages = useMemo(
+        () => computeWeeklySectionAverages(workouts),
+        [workouts],
+    )
+
+    const currentWeekLoads = useMemo(
+        () => weeklyAverages?.sections || {},
+        [weeklyAverages],
+    )
+    const prevWeekAvg = weeklyAverages?.overall?.previousWeekAvg || 0
+    const toGoToday = prevWeekAvg - todayLoad
+
+    const targetProportions = useMemo(
+        () => computeTargetProportions(muscleTargets),
+        [muscleTargets],
+    )
+
+    const currentProportions = useMemo(
+        () => computeCurrentProportions(currentWeekLoads),
+        [currentWeekLoads],
+    )
+
+    const { workoutTip, thisWeekTip, hideThisWeekTip } = useMemo(
+        () =>
+            computeTrainingTips({
+                weeklyAverages,
+                targetProportions,
+                currentProportions,
+                todayLoad,
+            }),
+        [weeklyAverages, targetProportions, currentProportions, todayLoad],
+    )
 
     // -----------------------------------------------------------
     // AUTH + LOGIN SCREENS
@@ -137,43 +276,25 @@ export default function App() {
     }
 
     // -----------------------------------------------------------
-    // CALCULATIONS
-    // -----------------------------------------------------------
-
-    const today = new Date().toISOString().slice(0, 10)
-    const todayLoad = computeTodayLoad(workouts, today)
-
-    const prevStats = computePrevStatsBySectionAndExercise(workouts)
-    const weeklyAverages = computeWeeklySectionAverages(workouts)
-
-    const currentWeekLoads = weeklyAverages?.sections || {}
-    const prevWeekAvg = weeklyAverages?.overall?.previousWeekAvg || 0
-    const toGoToday = prevWeekAvg - todayLoad
-
-    const targetProportions = computeTargetProportions(muscleTargets)
-    const currentProportions = computeCurrentProportions(currentWeekLoads)
-
-    const { workoutTip, thisWeekTip, hideThisWeekTip } = computeTrainingTips({
-        weeklyAverages,
-        targetProportions,
-        currentProportions,
-        todayLoad,
-    })
-
-    // -----------------------------------------------------------
     // WORKOUT CRUD
     // -----------------------------------------------------------
     async function handleAddEntries(entries) {
         const editing = entries.find((e) => e._editingId)
 
         if (editing) {
-            const { data } = await updateWorkout(editing._editingId, {
+            const { data, error } = await updateWorkout(editing._editingId, {
                 exercise_id: editing.exerciseId,
                 reps: Number(editing.reps),
                 weight: Number(editing.weight),
             })
 
-            if (data) {
+            if (error) {
+                console.error('Error updating workout:', error)
+                addToast('Failed to update set. Please try again.', 'error')
+                return false
+            }
+
+            if (data?.[0]) {
                 setWorkouts((prev) =>
                     prev.map((w) =>
                         w.id === editing._editingId ? data[0] : w,
@@ -181,7 +302,13 @@ export default function App() {
                 )
             }
 
-            // Keep exercise + weight, clear reps, remove edit mode
+            const restoredName =
+                editing.exerciseName ||
+                data?.[0]?.exercises?.name ||
+                formSearchTerms[0] ||
+                ''
+
+            // Keep exercise + weight, clear reps, exit edit mode
             setFormEntries([
                 {
                     exerciseId: editing.exerciseId,
@@ -189,10 +316,10 @@ export default function App() {
                     reps: '',
                 },
             ])
-            setFormSearchTerms([editing.exerciseName]) // if you store name
+            setFormSearchTerms([restoredName])
             setFormDropdownOpen([false])
-
-            return
+            addToast('Set updated.', 'success')
+            return true
         }
 
         const payload = entries.map((e) => ({
@@ -202,26 +329,114 @@ export default function App() {
             weight: Number(e.weight),
         }))
 
-        const { data } = await insertWorkouts(payload)
-        if (data) setWorkouts((prev) => [...data, ...prev])
+        const { data, error } = await insertWorkouts(payload)
+        if (error) {
+            console.error('Error inserting workouts:', error)
+            addToast('Failed to save workout. Please try again.', 'error')
+            return false
+        }
+
+        if (data) {
+            setWorkouts((prev) => [...data, ...prev])
+            setRestTimerTrigger((n) => n + 1)
+            addToast(
+                payload.length === 1
+                    ? 'Set logged.'
+                    : `${payload.length} sets logged.`,
+                'success',
+            )
+        }
+        return true
+    }
+
+    async function handleQuickRepeat(lastSet) {
+        if (!lastSet?.exercise_id) return
+        const payload = [
+            {
+                user_id: USER_ID,
+                exercise_id: lastSet.exercise_id,
+                reps: Number(lastSet.reps),
+                weight: Number(lastSet.weight),
+            },
+        ]
+        const { data, error } = await insertWorkouts(payload)
+        if (error) {
+            console.error('Error repeating set:', error)
+            addToast('Failed to repeat set. Please try again.', 'error')
+            return
+        }
+        if (data) {
+            setWorkouts((prev) => [...data, ...prev])
+            setRestTimerTrigger((n) => n + 1)
+            addToast(
+                `Repeated: ${lastSet.reps} × ${lastSet.weight} kg`,
+                'success',
+            )
+        }
     }
 
     async function handleDelete(id) {
-        await deleteWorkout(id)
-        setWorkouts(workouts.filter((w) => w.id !== id))
+        const { error } = await deleteWorkout(id)
+        if (error) {
+            console.error('Error deleting workout:', error)
+            addToast('Failed to delete set. Please try again.', 'error')
+            return
+        }
+        setWorkouts((prev) => prev.filter((w) => w.id !== id))
+        addToast('Set deleted.', 'info')
     }
 
     function handleEdit(workout) {
+        const name = workout.exercises?.name || ''
         setFormEntries([
             {
                 exerciseId: workout.exercise_id,
+                exerciseName: name,
                 reps: workout.reps.toString(),
                 weight: workout.weight.toString(),
                 _editingId: workout.id,
             },
         ])
-        setFormSearchTerms([workout.exercises?.name || ''])
+        setFormSearchTerms([name])
         setFormDropdownOpen([false])
+        setTab('current')
+    }
+
+    function handleCancelEdit() {
+        setFormEntries([{ exerciseId: '', reps: '', weight: '' }])
+        setFormSearchTerms([''])
+        setFormDropdownOpen([false])
+    }
+
+    function handleSelectSuggestedExercise(exerciseName) {
+        const matched = exercises.find(
+            (e) => e.name.toLowerCase() === exerciseName.toLowerCase(),
+        )
+        const emptyIdx = formEntries.findIndex((e) => !e.exerciseId)
+
+        if (emptyIdx !== -1) {
+            setFormEntries((prev) =>
+                prev.map((row, idx) =>
+                    idx === emptyIdx
+                        ? { ...row, exerciseId: matched?.id || '' }
+                        : row,
+                ),
+            )
+            setFormSearchTerms((prev) =>
+                prev.map((term, idx) =>
+                    idx === emptyIdx ? exerciseName : term,
+                ),
+            )
+            setFormDropdownOpen((prev) =>
+                prev.map((open, idx) => (idx === emptyIdx ? false : open)),
+            )
+        } else {
+            setFormEntries([
+                { exerciseId: matched?.id || '', reps: '', weight: '' },
+            ])
+            setFormSearchTerms([exerciseName])
+            setFormDropdownOpen([false])
+        }
         setTab('current')
     }
 
@@ -269,7 +484,10 @@ export default function App() {
 
                         <WorkoutForm
                             workouts={workouts}
+                            exercises={exercises}
                             onAdd={handleAddEntries}
+                            onNotify={addToast}
+                            onCancelEdit={handleCancelEdit}
                             hiddenExercises={hiddenExercises}
                             entries={formEntries}
                             setEntries={setFormEntries}
@@ -279,10 +497,13 @@ export default function App() {
                             setDropdownOpen={setFormDropdownOpen}
                         />
 
+                        <RestTimer triggerKey={restTimerTrigger} />
+
                         <WorkoutList
                             workouts={workouts}
                             onDelete={handleDelete}
                             onEdit={handleEdit}
+                            onQuickRepeat={handleQuickRepeat}
                             hideDate={true}
                             prevStats={prevStats}
                             weekStart={
@@ -296,15 +517,20 @@ export default function App() {
                     </>
                 )}
 
-                {tab === 'history' && <WorkoutList workouts={workouts} bodyweight={bodyweight} />}
+                {tab === 'history' && (
+                    <WorkoutList workouts={workouts} bodyweight={bodyweight} />
+                )}
 
                 {tab === 'summary' && <WorkoutSummary workouts={workouts} />}
 
                 {tab === 'preferences' && (
                     <Preferences
+                        exercises={exercises}
                         hiddenExercises={hiddenExercises}
                         setHiddenExercises={setHiddenExercises}
-                        onBodyweightChange={(val) => setBodyweight(val ? Number(val) : null)}
+                        onBodyweightChange={(val) =>
+                            setBodyweight(val ? Number(val) : null)
+                        }
                     />
                 )}
 
@@ -313,26 +539,47 @@ export default function App() {
                         muscleTargets={muscleTargets}
                         currentProportions={currentProportions}
                         targetProportions={targetProportions}
-                        onSave={(updated) =>
-                            saveMuscleTargets(USER_ID, updated).then(() =>
-                                setMuscleTargets(updated),
+                        onSave={async (updated) => {
+                            const { error } = await saveMuscleTargets(
+                                USER_ID,
+                                updated,
                             )
-                        }
+                            if (error) {
+                                console.error(
+                                    'Error saving muscle targets:',
+                                    error,
+                                )
+                                addToast(
+                                    'Failed to save muscle targets.',
+                                    'error',
+                                )
+                                return
+                            }
+                            setMuscleTargets(updated)
+                            addToast('Muscle targets saved.', 'success')
+                        }}
                     />
                 )}
 
-                {tab === 'add-exercise' && <AddExerciseForm />}
+                {tab === 'add-exercise' && (
+                    <AddExerciseForm
+                        exercises={exercises}
+                        onExerciseAdded={refreshExercises}
+                        onNotify={addToast}
+                    />
+                )}
 
                 {(tab === 'suggestions' || tab === 'suggest') && (
                     <SuggestionsPage
                         workouts={workouts}
-                        onSelectExercise={(exerciseName) => {
-                            setFormSearchTerms([exerciseName])
-                            setTab('current')
-                        }}
+                        exercises={exercises}
+                        hiddenExercises={hiddenExercises}
+                        onSelectExercise={handleSelectSuggestedExercise}
                     />
                 )}
             </div>
+
+            <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         </div>
     )
 }

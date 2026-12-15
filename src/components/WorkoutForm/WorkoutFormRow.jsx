@@ -35,17 +35,33 @@ export default function WorkoutFormRow({
             {/* FIRST ROW: EXERCISE SELECTOR (FULL WIDTH) */}
             <div className="exercise-select-wrapper">
                 <div className="exercise-select-container">
-                    <input
-                        type="text"
-                        className="exercise-input"
-                        placeholder="Select exercise..."
-                        value={searchTerm}
-                        onChange={(e) => {
-                            onSearchTermChange(e.target.value)
-                            onToggleDropdown(true)
-                        }}
-                        onFocus={() => onToggleDropdown(true)}
-                    />
+                    <div className="exercise-input-wrap">
+                        <input
+                            type="text"
+                            className="exercise-input"
+                            placeholder="Select exercise..."
+                            value={searchTerm}
+                            onChange={(e) => {
+                                onSearchTermChange(e.target.value)
+                                onToggleDropdown(true)
+                            }}
+                            onFocus={() => onToggleDropdown(true)}
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                className="exercise-clear-btn"
+                                aria-label="Clear exercise"
+                                onClick={() => {
+                                    onSearchTermChange('')
+                                    onChangeField('exerciseId', '')
+                                    onToggleDropdown(true)
+                                }}
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
 
                     {isDropdownOpen && (
                         <div className="dropdown-list">
