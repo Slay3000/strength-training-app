@@ -1,4 +1,9 @@
-import { calculate1RM, calculateWilks } from '../fitnessCalc'
+import {
+    calculate1RM,
+    calculateWilks,
+    getMinRepsFor1RM,
+    getStrengthTier,
+} from '../fitnessCalc'
 
 describe('calculateWilks', () => {
     test('returns 0 for non-positive bodyweight or lifted weight', () => {
@@ -46,6 +51,31 @@ describe('calculate1RM', () => {
     test('handles numeric strings gracefully', () => {
         expect(calculate1RM('100', '10')).toBe(133)
         expect(calculate1RM('80', '1')).toBe(80)
+    })
+})
+
+describe('getMinRepsFor1RM', () => {
+    test('returns minimum reps needed to beat target 1RM', () => {
+        expect(getMinRepsFor1RM(100, 120)).toBe(7) // 100*(1+7/30)=123 > 120
+        expect(getMinRepsFor1RM(130, 120)).toBe(1)
+        expect(getMinRepsFor1RM(0, 120)).toBeNull()
+    })
+})
+
+describe('getStrengthTier', () => {
+    test('computes rank, next rank, and kg needed', () => {
+        expect(getStrengthTier(0, 100)).toBeNull()
+
+        const tier = getStrengthTier(80, 80) // 1.0x BW -> Intermediate (0.85..1.25)
+        expect(tier.rank).toBe('Intermediate')
+        expect(tier.ratio).toBe(1)
+        expect(tier.nextRank).toBe('Advanced')
+        expect(tier.kgToNext).toBe(20) // 1.25*80 = 100 -> +20 kg
+
+        const elite = getStrengthTier(80, 160) // 2.0x BW -> Elite
+        expect(elite.rank).toBe('Elite')
+        expect(elite.nextRank).toBeNull()
+        expect(elite.progressPct).toBe(100)
     })
 })
 

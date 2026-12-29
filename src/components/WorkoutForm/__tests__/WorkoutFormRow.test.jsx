@@ -92,5 +92,51 @@ describe('WorkoutFormRow Component', () => {
         expect(onChangeField).toHaveBeenCalledWith('exerciseId', '')
         expect(onToggleDropdown).toHaveBeenCalledWith(true)
     })
+
+    test('renders live PR preview and reps-to-beat hint when history stats exist', () => {
+        const stats = {
+            last: { reps: 8, weight: 80 },
+            max: { reps: 10, weight: 90 },
+            bestWeight: 90,
+            bestE1RM: 120,
+        }
+
+        const { rerender } = render(
+            <WorkoutFormRow
+                row={{ exerciseId: 'ex-1', reps: '5', weight: '80' }}
+                searchTerm="Bench Press"
+                onSearchTermChange={jest.fn()}
+                isDropdownOpen={false}
+                onToggleDropdown={jest.fn()}
+                filteredDropdown={[]}
+                onSelectExercise={jest.fn()}
+                onChangeField={jest.fn()}
+                onRemoveRow={jest.fn()}
+                canRemove={false}
+                stats={stats}
+            />,
+        )
+
+        expect(screen.getByText(/Est\. 1RM: 93 kg/i)).toBeInTheDocument()
+        expect(screen.getByText(/for 1RM PR/i)).toBeInTheDocument()
+
+        rerender(
+            <WorkoutFormRow
+                row={{ exerciseId: 'ex-1', reps: '5', weight: '95' }}
+                searchTerm="Bench Press"
+                onSearchTermChange={jest.fn()}
+                isDropdownOpen={false}
+                onToggleDropdown={jest.fn()}
+                filteredDropdown={[]}
+                onSelectExercise={jest.fn()}
+                onChangeField={jest.fn()}
+                onRemoveRow={jest.fn()}
+                canRemove={false}
+                stats={stats}
+            />,
+        )
+
+        expect(screen.getByText(/New Weight PR \(\+5 kg\)/i)).toBeInTheDocument()
+    })
 })
 

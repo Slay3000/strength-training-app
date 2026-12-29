@@ -17,14 +17,24 @@ function getIntensityLevel(volume, maxVolume) {
     return 1
 }
 
-export default function ConsistencyHeatmap({ workouts = [] }) {
+export default function ConsistencyHeatmap({
+    workouts = [],
+    weeklyGoal = 3,
+}) {
     const [selectedDay, setSelectedDay] = useState(null)
 
-    const { weeks, activeDaysCount, weeklyStreak, todayYMD, dailyStats } =
-        useMemo(() => {
+    const {
+        weeks,
+        activeDaysCount,
+        weeklyStreak,
+        thisWeekActiveDays,
+        todayYMD,
+        dailyStats,
+    } = useMemo(() => {
             const now = new Date()
             const todayStr = toLocalYMD(now)
             const currentMonday = getMondayOfWeek(now)
+            const currentMondayStr = toLocalYMD(currentMonday)
 
             // Aggregate volume & sets per local date
             const statsByDay = {}
@@ -92,6 +102,10 @@ export default function ConsistencyHeatmap({ workouts = [] }) {
                 ),
             )
 
+            const weekActiveCount = Object.keys(statsByDay).filter(
+                (ymd) => ymd >= currentMondayStr && ymd <= todayStr,
+            ).length
+
             let streak = 0
             const checkMonday = new Date(currentMonday)
             const currentWeekKey = toLocalYMD(checkMonday)
@@ -109,6 +123,7 @@ export default function ConsistencyHeatmap({ workouts = [] }) {
                 weeks: weeksWithLevels,
                 activeDaysCount: activeCount,
                 weeklyStreak: streak,
+                thisWeekActiveDays: weekActiveCount,
                 todayYMD: todayStr,
                 dailyStats: statsByDay,
             }
@@ -129,6 +144,18 @@ export default function ConsistencyHeatmap({ workouts = [] }) {
             <div className="consistency-header">
                 <h2>Consistency (Last 12 Weeks)</h2>
                 <div className="consistency-kpis">
+                    <div
+                        className={`consistency-kpi${
+                            thisWeekActiveDays >= weeklyGoal ? ' is-goal-hit' : ''
+                        }`}
+                    >
+                        <span className="consistency-kpi-value">
+                            {thisWeekActiveDays}/{weeklyGoal}
+                        </span>
+                        <span className="consistency-kpi-label">
+                            Week Goal
+                        </span>
+                    </div>
                     <div className="consistency-kpi">
                         <span className="consistency-kpi-value">
                             {weeklyStreak}w

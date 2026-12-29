@@ -5,13 +5,15 @@ describe('RestTimer Component', () => {
     beforeEach(() => {
         localStorage.clear()
         jest.useFakeTimers()
+        navigator.vibrate = jest.fn()
     })
 
     afterEach(() => {
         jest.useRealTimers()
+        jest.restoreAllMocks()
     })
 
-    test('counts down, supports +15s and Reset, and shows Rest complete at 0', () => {
+    test('counts down, supports +15s and Reset, vibrates once and shows Rest complete at 0', () => {
         render(<RestTimer />)
 
         expect(screen.getByText('01:30')).toBeInTheDocument()
@@ -36,6 +38,8 @@ describe('RestTimer Component', () => {
             jest.advanceTimersByTime(90000)
         })
         expect(screen.getByText('Rest complete')).toBeInTheDocument()
+        expect(navigator.vibrate).toHaveBeenCalledTimes(1)
+        expect(navigator.vibrate).toHaveBeenCalledWith([250, 120, 250, 120, 400])
     })
 
     test('expands presets and auto-starts when triggerKey increments with autoStart enabled', () => {
@@ -59,5 +63,68 @@ describe('RestTimer Component', () => {
             jest.advanceTimersByTime(2000)
         })
         expect(screen.getByText('00:58')).toBeInTheDocument()
+    })
+
+    test('resyncs remaining time via wall-clock Date.now() when screen unlocks / tab regains focus', () => {
+        const nowSpy = jest.spyOn(Date, 'now')
+        let currentNow = 1_000_000
+        nowSpy.mockImplementation(() => currentNow)
+
+        render(<RestTimer />)
+        fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+        expect(screen.getByText('01:30')).toBeInTheDocument()
+
+        // Simulate 45 seconds passing while screen was locked (without interval ticks)
+        currentNow += 45_000
+        act(() => {
+            window.dispatchEvent(new Event('focus'))
+        })
+        expect(screen.getByText('00:45')).toBeInTheDocument()
+
+        // Simulate remaining 45+ seconds passing while locked
+        currentNow += 50_000
+        act(() => {
+            window.dispatchEvent(new Event('focus'))
+        })
+        expect(screen.getByText('Rest complete')).toBeInTheDocument()
+        expect(navigator.vibrate).toHaveBeenCalledTimes(1)
+    })
+
+    test('restores active timer from localStorage across page reloads', () => {
+        const nowSpy = jest.spyOn(Date, 'now')
+        nowSpy.mockReturnValue(2_000_000)
+
+        localStorage.setItem('rest_timer_end_time', String(2_000_000 + 35_000))
+
+        render(<RestTimer />)
+        expect(screen.getByText('00:35')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+    })
+
+    test('acquires and releases screen wake lock when Keep screen awake is enabled', async () => {
+        const releaseMock = jest.fn().mockResolvedValue(undefined)
+        const requestMock = jest.fn().mockResolvedValue({ release: releaseMock })
+        navigator.wakeLock = { request: requestMock }
+
+        render(<RestTimer />)
+
+        fireEvent.click(screen.getByRole('button', { name: /Rest Timer/i }))
+        const wakeToggle = screen.getByLabelText(/Keep screen awake/i)
+
+        await act(async () => {
+            fireEvent.click(wakeToggle)
+        })
+        expect(localStorage.getItem('rest_timer_wake_lock')).toBe('true')
+        expect(requestMock).not.toHaveBeenCalled()
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+        })
+        expect(requestMock).toHaveBeenCalledWith('screen')
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+        })
+        expect(releaseMock).toHaveBeenCalled()
     })
 })

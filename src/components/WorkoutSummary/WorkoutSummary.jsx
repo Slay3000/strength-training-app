@@ -26,6 +26,7 @@ import ACWRSection from './ACWRSection'
 import OverallSummarySection from './OverallSummarySection'
 import ExerciseChartCard from './ExerciseChartCard'
 import ConsistencyHeatmap from './ConsistencyHeatmap'
+import MilestonesSection from './MilestonesSection'
 import './WorkoutSummary.css'
 
 ChartJS.register(
@@ -39,7 +40,7 @@ ChartJS.register(
     Legend,
 )
 
-export default function WorkoutSummary({ workouts }) {
+export default function WorkoutSummary({ workouts, weeklyGoal = 3 }) {
     const [openSections, setOpenSections] = useState({})
     const [exerciseMetrics, setExerciseMetrics] = useState({})
 
@@ -242,7 +243,12 @@ export default function WorkoutSummary({ workouts }) {
 
     return (
         <div className="summary-container">
-            <ConsistencyHeatmap workouts={workouts} />
+            <MilestonesSection workouts={workouts} />
+
+            <ConsistencyHeatmap
+                workouts={workouts}
+                weeklyGoal={weeklyGoal}
+            />
 
             <RecoveryScoreSection
                 recoveryStats={recoveryStats}

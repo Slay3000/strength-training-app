@@ -1,7 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import './RestTimer.css'
 
 const PRESETS = [60, 90, 120, 180]
+const STORAGE_DURATION_KEY = 'rest_timer_duration'
+const STORAGE_AUTO_KEY = 'rest_timer_auto'
+const STORAGE_WAKE_LOCK_KEY = 'rest_timer_wake_lock'
+const STORAGE_END_TIME_KEY = 'rest_timer_end_time'
 
 function formatTime(totalSeconds) {
     const safe = Math.max(0, totalSeconds)
@@ -11,78 +15,262 @@ function formatTime(totalSeconds) {
 }
 
 function loadStoredDuration() {
-    const raw = Number(localStorage.getItem('rest_timer_duration'))
+    const raw = Number(localStorage.getItem(STORAGE_DURATION_KEY))
     return PRESETS.includes(raw) ? raw : 90
 }
 
 function loadStoredAutoStart() {
-    return localStorage.getItem('rest_timer_auto') === 'true'
+    return localStorage.getItem(STORAGE_AUTO_KEY) === 'true'
+}
+
+function loadStoredWakeLock() {
+    return localStorage.getItem(STORAGE_WAKE_LOCK_KEY) === 'true'
+}
+
+function loadStoredEndTime() {
+    const raw = Number(localStorage.getItem(STORAGE_END_TIME_KEY))
+    if (!raw || Number.isNaN(raw)) return null
+    if (raw <= Date.now()) {
+        localStorage.removeItem(STORAGE_END_TIME_KEY)
+        return null
+    }
+    return raw
+}
+
+function notifyTimerComplete() {
+    try {
+        if (
+            typeof navigator !== 'undefined' &&
+            typeof navigator.vibrate === 'function'
+        ) {
+            navigator.vibrate([250, 120, 250, 120, 400])
+        }
+    } catch {
+        // Ignore vibration errors on unsupported environments
+    }
+
+    try {
+        const AudioCtx =
+            typeof window !== 'undefined' &&
+            (window.AudioContext || window.webkitAudioContext)
+        if (!AudioCtx) return
+
+        const ctx = new AudioCtx()
+        const playTone = (freq, startOffset, durationSec) => {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset)
+            gain.gain.setValueAtTime(0.15, ctx.currentTime + startOffset)
+            gain.gain.exponentialRampToValueAtTime(
+                0.001,
+                ctx.currentTime + startOffset + durationSec,
+            )
+            osc.connect(gain)
+            gain.connect(ctx.destination)
+            osc.start(ctx.currentTime + startOffset)
+            osc.stop(ctx.currentTime + startOffset + durationSec)
+        }
+
+        playTone(880, 0, 0.18)
+        playTone(1046.5, 0.22, 0.25)
+    } catch {
+        // Ignore audio errors when autoplay/AudioContext is blocked
+    }
 }
 
 export default function RestTimer({ triggerKey = 0 }) {
+    const initialEndTime = useRef(loadStoredEndTime())
     const [duration, setDuration] = useState(loadStoredDuration)
-    const [secondsLeft, setSecondsLeft] = useState(loadStoredDuration)
-    const [running, setRunning] = useState(false)
+    const [secondsLeft, setSecondsLeft] = useState(() => {
+        if (initialEndTime.current) {
+            return Math.max(
+                1,
+                Math.ceil((initialEndTime.current - Date.now()) / 1000),
+            )
+        }
+        return loadStoredDuration()
+    })
+    const [running, setRunning] = useState(() => Boolean(initialEndTime.current))
     const [finished, setFinished] = useState(false)
     const [autoStart, setAutoStart] = useState(loadStoredAutoStart)
+    const [keepAwake, setKeepAwake] = useState(loadStoredWakeLock)
     const [expanded, setExpanded] = useState(false)
 
+    const endTimeRef = useRef(initialEndTime.current)
     const prevTriggerRef = useRef(triggerKey)
+    const completedFiredRef = useRef(false)
+    const wakeLockRef = useRef(null)
+
+    const startWithSeconds = useCallback((secs) => {
+        const safeSecs = Math.max(1, secs)
+        const targetEnd = Date.now() + safeSecs * 1000
+        endTimeRef.current = targetEnd
+        completedFiredRef.current = false
+        localStorage.setItem(STORAGE_END_TIME_KEY, String(targetEnd))
+        setSecondsLeft(safeSecs)
+        setFinished(false)
+        setRunning(true)
+    }, [])
+
+    const syncRemaining = useCallback(() => {
+        if (!endTimeRef.current) return
+        const remainingMs = endTimeRef.current - Date.now()
+        if (remainingMs <= 0) {
+            endTimeRef.current = null
+            localStorage.removeItem(STORAGE_END_TIME_KEY)
+            setSecondsLeft(0)
+            setRunning(false)
+            setFinished(true)
+            if (!completedFiredRef.current) {
+                completedFiredRef.current = true
+                notifyTimerComplete()
+            }
+            return
+        }
+        setSecondsLeft(Math.ceil(remainingMs / 1000))
+    }, [])
 
     // Auto-start countdown when a set is logged
     useEffect(() => {
         if (triggerKey !== prevTriggerRef.current) {
             prevTriggerRef.current = triggerKey
             if (autoStart) {
-                setSecondsLeft(duration)
-                setFinished(false)
-                setRunning(true)
+                startWithSeconds(duration)
                 setExpanded(true)
             }
         }
-    }, [triggerKey, autoStart, duration])
+    }, [triggerKey, autoStart, duration, startWithSeconds])
 
-    // Countdown tick
+    // Wall-clock countdown + screen-unlock/tab-focus resync
     useEffect(() => {
         if (!running) return
-        const interval = setInterval(() => {
-            setSecondsLeft((prev) => {
-                if (prev <= 1) {
-                    setRunning(false)
-                    setFinished(true)
-                    return 0
-                }
-                return prev - 1
-            })
-        }, 1000)
 
-        return () => clearInterval(interval)
-    }, [running])
+        syncRemaining()
+        const interval = setInterval(syncRemaining, 250)
+
+        const handleWake = () => {
+            if (document.visibilityState === 'visible') {
+                syncRemaining()
+            }
+        }
+
+        document.addEventListener('visibilitychange', handleWake)
+        window.addEventListener('focus', syncRemaining)
+
+        return () => {
+            clearInterval(interval)
+            document.removeEventListener('visibilitychange', handleWake)
+            window.removeEventListener('focus', syncRemaining)
+        }
+    }, [running, syncRemaining])
+
+    // Screen Wake Lock while timer is running (prevents phone from locking mid-rest)
+    useEffect(() => {
+        let active = true
+
+        const releaseWakeLock = async () => {
+            if (wakeLockRef.current) {
+                try {
+                    await wakeLockRef.current.release()
+                } catch {
+                    // Ignore release errors
+                }
+                wakeLockRef.current = null
+            }
+        }
+
+        const acquireWakeLock = async () => {
+            if (
+                !active ||
+                !running ||
+                !keepAwake ||
+                typeof navigator === 'undefined' ||
+                !navigator.wakeLock?.request
+            ) {
+                return
+            }
+            try {
+                const sentinel = await navigator.wakeLock.request('screen')
+                if (!active) {
+                    await sentinel.release().catch(() => {})
+                    return
+                }
+                wakeLockRef.current = sentinel
+            } catch {
+                // Ignore wake lock rejection (e.g. low battery or unsupported)
+            }
+        }
+
+        if (running && keepAwake) {
+            acquireWakeLock()
+        } else {
+            releaseWakeLock()
+        }
+
+        const handleVisibility = () => {
+            if (
+                document.visibilityState === 'visible' &&
+                running &&
+                keepAwake
+            ) {
+                acquireWakeLock()
+            }
+        }
+
+        document.addEventListener('visibilitychange', handleVisibility)
+
+        return () => {
+            active = false
+            document.removeEventListener('visibilitychange', handleVisibility)
+            releaseWakeLock()
+        }
+    }, [running, keepAwake])
 
     const handleSelectPreset = (sec) => {
         setDuration(sec)
-        localStorage.setItem('rest_timer_duration', String(sec))
-        setSecondsLeft(sec)
-        setFinished(false)
-        setRunning(true)
+        localStorage.setItem(STORAGE_DURATION_KEY, String(sec))
+        startWithSeconds(sec)
     }
 
     const handleToggleRun = () => {
         if (finished || secondsLeft === 0) {
-            setSecondsLeft(duration)
-            setFinished(false)
-            setRunning(true)
+            startWithSeconds(duration)
             return
         }
-        setRunning((prev) => !prev)
+        if (running) {
+            // Pause: capture exact remaining seconds and clear target timestamp
+            const remaining = endTimeRef.current
+                ? Math.max(1, Math.ceil((endTimeRef.current - Date.now()) / 1000))
+                : secondsLeft
+            endTimeRef.current = null
+            localStorage.removeItem(STORAGE_END_TIME_KEY)
+            setSecondsLeft(remaining)
+            setRunning(false)
+        } else {
+            startWithSeconds(secondsLeft)
+        }
     }
 
     const handleAdd15 = () => {
         setFinished(false)
-        setSecondsLeft((prev) => prev + 15)
+        completedFiredRef.current = false
+        if (running && endTimeRef.current) {
+            endTimeRef.current += 15000
+            localStorage.setItem(
+                STORAGE_END_TIME_KEY,
+                String(endTimeRef.current),
+            )
+            syncRemaining()
+        } else {
+            setSecondsLeft((prev) => prev + 15)
+        }
     }
 
     const handleReset = () => {
+        endTimeRef.current = null
+        completedFiredRef.current = false
+        localStorage.removeItem(STORAGE_END_TIME_KEY)
         setRunning(false)
         setFinished(false)
         setSecondsLeft(duration)
@@ -90,11 +278,18 @@ export default function RestTimer({ triggerKey = 0 }) {
 
     const handleToggleAuto = (checked) => {
         setAutoStart(checked)
-        localStorage.setItem('rest_timer_auto', String(checked))
+        localStorage.setItem(STORAGE_AUTO_KEY, String(checked))
+    }
+
+    const handleToggleWakeLock = (checked) => {
+        setKeepAwake(checked)
+        localStorage.setItem(STORAGE_WAKE_LOCK_KEY, String(checked))
     }
 
     const activeTotal = Math.max(duration, secondsLeft, 1)
-    const progressPct = Math.round(((activeTotal - secondsLeft) / activeTotal) * 100)
+    const progressPct = Math.round(
+        ((activeTotal - secondsLeft) / activeTotal) * 100,
+    )
 
     return (
         <div
@@ -176,14 +371,29 @@ export default function RestTimer({ triggerKey = 0 }) {
                         ))}
                     </div>
 
-                    <label className="rest-auto-toggle">
-                        <input
-                            type="checkbox"
-                            checked={autoStart}
-                            onChange={(e) => handleToggleAuto(e.target.checked)}
-                        />
-                        Auto-start on log
-                    </label>
+                    <div className="rest-toggles">
+                        <label className="rest-auto-toggle">
+                            <input
+                                type="checkbox"
+                                checked={autoStart}
+                                onChange={(e) =>
+                                    handleToggleAuto(e.target.checked)
+                                }
+                            />
+                            Auto-start on log
+                        </label>
+
+                        <label className="rest-auto-toggle">
+                            <input
+                                type="checkbox"
+                                checked={keepAwake}
+                                onChange={(e) =>
+                                    handleToggleWakeLock(e.target.checked)
+                                }
+                            />
+                            Keep screen awake
+                        </label>
+                    </div>
                 </div>
             )}
         </div>

@@ -16,9 +16,10 @@ describe('ConsistencyHeatmap Component', () => {
             { id: 3, ymd: lastWeekYMD, weight: 100, reps: 5 }, // 500 kg last week
         ]
 
-        render(<ConsistencyHeatmap workouts={workouts} />)
+        render(<ConsistencyHeatmap workouts={workouts} weeklyGoal={2} />)
 
         expect(screen.getByText(/Consistency \(Last 12 Weeks\)/i)).toBeInTheDocument()
+        expect(screen.getByText('1/2')).toBeInTheDocument() // Week Goal
         expect(screen.getByText('2w')).toBeInTheDocument()
         expect(screen.getByText('2')).toBeInTheDocument() // 2 active days
         expect(screen.getByText(/1,800 kg across 2 sets/i)).toBeInTheDocument()

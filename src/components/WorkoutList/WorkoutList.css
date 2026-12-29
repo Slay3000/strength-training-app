@@ -549,6 +549,61 @@
     color: #ffffff;
 }
 
+.session-challenge-bar {
+    margin: 6px 0 4px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-light);
+    font-variant-numeric: tabular-nums;
+}
+
+.session-challenge-bar.is-beaten {
+    background: rgba(22, 163, 74, 0.12);
+    border-color: rgba(22, 163, 74, 0.3);
+    color: var(--success);
+}
+
+.strength-tier-block {
+    flex: 1 1 100%;
+    padding: 6px 8px 2px;
+    border-top: 1px dashed var(--border);
+    margin-top: 2px;
+}
+
+.strength-tier-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.82rem;
+    margin-bottom: 5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.strength-tier-next {
+    color: var(--text-light);
+}
+
+.strength-tier-track {
+    width: 100%;
+    height: 6px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.strength-tier-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 999px;
+    transition: width 0.35s ease;
+}
+
 @media (max-width: 600px) {
     .history-type-select {
         flex: 1 1 100%;

@@ -37,3 +37,80 @@ export function calculate1RM(weight, reps) {
     return Math.round(w * (1 + r / 30))
 }
 
+/**
+ * Returns the minimum reps (1..30) at `weight` needed to strictly beat `target1RM`.
+ * Returns null if inputs are invalid or >30 reps would be required.
+ */
+export function getMinRepsFor1RM(weight, target1RM) {
+    const w = Number(weight) || 0
+    const target = Number(target1RM) || 0
+    if (w <= 0 || target <= 0) return null
+    if (w > target) return 1
+
+    for (let r = 2; r <= 30; r++) {
+        if (calculate1RM(w, r) > target) return r
+    }
+    return null
+}
+
+const STRENGTH_TIERS = [
+    { rank: 'Beginner', minRatio: 0 },
+    { rank: 'Novice', minRatio: 0.5 },
+    { rank: 'Intermediate', minRatio: 0.85 },
+    { rank: 'Advanced', minRatio: 1.25 },
+    { rank: 'Elite', minRatio: 1.75 },
+]
+
+/**
+ * Computes relative strength tier from lifted weight and bodyweight.
+ */
+export function getStrengthTier(bodyweightKg, liftedKg) {
+    const bw = Number(bodyweightKg) || 0
+    const lifted = Number(liftedKg) || 0
+    if (bw <= 0 || lifted <= 0) return null
+
+    const ratio = Math.round((lifted / bw) * 100) / 100
+
+    let currentIdx = 0
+    for (let i = STRENGTH_TIERS.length - 1; i >= 0; i--) {
+        if (ratio >= STRENGTH_TIERS[i].minRatio) {
+            currentIdx = i
+            break
+        }
+    }
+
+    const current = STRENGTH_TIERS[currentIdx]
+    const next = STRENGTH_TIERS[currentIdx + 1] || null
+
+    if (!next) {
+        return {
+            rank: current.rank,
+            ratio,
+            nextRank: null,
+            nextRatio: null,
+            kgToNext: 0,
+            progressPct: 100,
+        }
+    }
+
+    const nextTargetKg = next.minRatio * bw
+    const kgToNext = Math.max(0.5, Math.ceil((nextTargetKg - lifted) * 2) / 2)
+    const span = next.minRatio - current.minRatio
+    const progressPct =
+        span > 0
+            ? Math.min(
+                  100,
+                  Math.max(0, Math.round(((ratio - current.minRatio) / span) * 100)),
+              )
+            : 0
+
+    return {
+        rank: current.rank,
+        ratio,
+        nextRank: next.rank,
+        nextRatio: next.minRatio,
+        kgToNext,
+        progressPct,
+    }
+}
+

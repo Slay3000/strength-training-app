@@ -2,6 +2,7 @@ import WorkoutList, { groupWorkouts } from '../WorkoutList'
 import { render, screen, fireEvent } from '@testing-library/react'
 import TodaySummaryBar from '../TodaySummaryBar'
 import ExerciseCard from '../ExerciseCard'
+import { toLocalYMD } from '../../../utils/dateUtils'
 
 describe('groupWorkouts', () => {
     test('groups workouts by date -> type -> exercise name', () => {
@@ -305,6 +306,32 @@ describe('ExerciseCard Component', () => {
         // Quick repeat calls onQuickRepeat with latest set
         fireEvent.click(screen.getByRole('button', { name: /\+1 Set \(8 × 90 kg\)/i }))
         expect(onQuickRepeat).toHaveBeenCalledWith(sets[0])
+    })
+
+    test('renders Beat Last Session progress on today ExerciseCard', () => {
+        const todayStr = toLocalYMD(new Date())
+        const workouts = [
+            { id: 1, ymd: '2026-10-01', exercise_id: 'ex-1', weight: 80, reps: 10 }, // 800 prior session
+            { id: 2, ymd: todayStr, exercise_id: 'ex-1', weight: 100, reps: 10 }, // 1000 today
+        ]
+
+        render(
+            <ExerciseCard
+                name="Bench Press"
+                sets={[workouts[1]]}
+                exKey={`${todayStr}-Chest-Bench Press`}
+                workouts={workouts}
+                hideDate={true}
+                onEdit={jest.fn()}
+                onDelete={jest.fn()}
+                openPR={{}}
+                setOpenPR={jest.fn()}
+                collapsed={false}
+                onToggle={jest.fn()}
+            />,
+        )
+
+        expect(screen.getByText(/Beat last session \(\+200 kg\)/i)).toBeInTheDocument()
     })
 })
 

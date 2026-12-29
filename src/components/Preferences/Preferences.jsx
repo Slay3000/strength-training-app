@@ -7,6 +7,8 @@ export default function Preferences({
     hiddenExercises,
     setHiddenExercises,
     onBodyweightChange,
+    weeklyGoal = 3,
+    onWeeklyGoalChange,
 }) {
     const [fetchedExercises, setFetchedExercises] = useState([])
     const [openType, setOpenType] = useState(null) // which type's dropdown is open
@@ -18,6 +20,7 @@ export default function Preferences({
     const [bodyweight, setBodyweight] = useState(
         () => localStorage.getItem('bodyweight_kg') || '',
     )
+    const [goalInput, setGoalInput] = useState(() => String(weeklyGoal))
 
     useEffect(() => {
         if (exercisesProp !== undefined) return
@@ -78,6 +81,16 @@ export default function Preferences({
         if (onBodyweightChange) onBodyweightChange(val)
     }
 
+    function handleWeeklyGoalChange(e) {
+        const val = e.target.value
+        setGoalInput(val)
+        const parsed = Number(val)
+        if (parsed >= 1 && parsed <= 7) {
+            localStorage.setItem('weekly_session_goal', String(Math.round(parsed)))
+            if (onWeeklyGoalChange) onWeeklyGoalChange(Math.round(parsed))
+        }
+    }
+
     return (
         <div className="preferences-container" ref={dropdownRef}>
             <div className="preference-card">
@@ -94,6 +107,21 @@ export default function Preferences({
                         value={bodyweight}
                         onChange={handleBodyweightChange}
                         placeholder="e.g. 80"
+                    />
+                </div>
+                <div className="preference-row preference-row-divider">
+                    <label htmlFor="weekly-goal-input" className="preference-label">
+                        Weekly Session Goal (days)
+                    </label>
+                    <input
+                        id="weekly-goal-input"
+                        type="number"
+                        min="1"
+                        max="7"
+                        step="1"
+                        className="preference-number-input"
+                        value={goalInput}
+                        onChange={handleWeeklyGoalChange}
                     />
                 </div>
             </div>

@@ -5,25 +5,24 @@ import {
     getPRSetIds,
     getExerciseVolumeTrend,
     computeSectionGaps,
+    getLastSessionStats,
+    computeMilestonesAndPRs,
 } from '../workoutStats'
 
 describe('getExerciseHistoryStats', () => {
-    test('returns null fields when workouts is empty or exerciseId is missing', () => {
-        expect(getExerciseHistoryStats([], 'ex-1')).toEqual({
+    test('returns empty stats fields when workouts is empty or exerciseId is missing', () => {
+        const emptyResult = {
             last: null,
             max: null,
             delta: null,
-        })
-        expect(getExerciseHistoryStats(null, 'ex-1')).toEqual({
-            last: null,
-            max: null,
-            delta: null,
-        })
-        expect(getExerciseHistoryStats([{ exercise_id: 'ex-1' }], null)).toEqual({
-            last: null,
-            max: null,
-            delta: null,
-        })
+            bestWeight: 0,
+            bestE1RM: 0,
+        }
+        expect(getExerciseHistoryStats([], 'ex-1')).toEqual(emptyResult)
+        expect(getExerciseHistoryStats(null, 'ex-1')).toEqual(emptyResult)
+        expect(getExerciseHistoryStats([{ exercise_id: 'ex-1' }], null)).toEqual(
+            emptyResult,
+        )
     })
 
     test('finds most recent set (last), max load set (max), and delta vs previous set', () => {
@@ -258,6 +257,60 @@ describe('computeSectionGaps', () => {
         const gaps = computeSectionGaps(workouts)
         expect(gaps[0].section).toBe('Legs') // 10% comes first
         expect(gaps[1].section).toBe('Chest') // 50% comes second
+    })
+})
+
+describe('getLastSessionStats and computeMilestonesAndPRs', () => {
+    test('getLastSessionStats returns most recent prior session volume', () => {
+        const workouts = [
+            { exercise_id: 'ex-1', ymd: '2026-10-10', weight: 80, reps: 10 },
+            { exercise_id: 'ex-1', ymd: '2026-10-15', weight: 90, reps: 10 }, // 900
+            { exercise_id: 'ex-1', ymd: '2026-10-15', weight: 90, reps: 5 },  // +450 = 1350
+            { exercise_id: 'ex-1', ymd: '2026-10-20', weight: 100, reps: 5 }, // today
+        ]
+
+        const lastSession = getLastSessionStats(workouts, 'ex-1', '2026-10-20')
+        expect(lastSession).toEqual({
+            date: '2026-10-15',
+            totalVolume: 1350,
+            setsCount: 2,
+        })
+    })
+
+    test('computeMilestonesAndPRs calculates lifetime tonnage, recent PRs, and 30-day gains', () => {
+        const now = new Date()
+        const oldDate = new Date(now)
+        oldDate.setDate(now.getDate() - 40)
+        const recentDate = new Date(now)
+        recentDate.setDate(now.getDate() - 2)
+
+        const workouts = [
+            {
+                id: 1,
+                exercise_id: 'ex-1',
+                created_at: oldDate.toISOString(),
+                exercises: { name: 'Bench Press' },
+                weight: 80,
+                reps: 10, // e1RM 107
+            },
+            {
+                id: 2,
+                exercise_id: 'ex-1',
+                created_at: recentDate.toISOString(),
+                exercises: { name: 'Bench Press' },
+                weight: 90,
+                reps: 10, // e1RM 120 (+10 weight PR, +13 e1RM)
+            },
+        ]
+
+        const result = computeMilestonesAndPRs(workouts, 30)
+        expect(result.totalVolume).toBe(1700)
+        expect(result.totalSets).toBe(2)
+        expect(result.nextMilestone).toBe(10000)
+        expect(result.recentPRs).toHaveLength(1)
+        expect(result.recentPRs[0].exerciseName).toBe('Bench Press')
+        expect(result.recentPRs[0].type).toBe('Weight PR')
+        expect(result.top30DayGains[0].gain).toBe(13)
     })
 })
 

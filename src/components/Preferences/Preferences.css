@@ -21,6 +21,12 @@
     gap: 12px;
 }
 
+.preference-row-divider {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+}
+
 .preference-label {
     font-weight: 600;
     color: var(--text);

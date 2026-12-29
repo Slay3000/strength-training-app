@@ -144,6 +144,13 @@
     color: #ffffff;
 }
 
+.rest-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
 .rest-auto-toggle {
     display: inline-flex;
     align-items: center;

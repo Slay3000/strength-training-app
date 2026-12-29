@@ -333,12 +333,12 @@ export function computeWeeklySectionAverages(allWorkouts = []) {
  */
 export function getExerciseHistoryStats(workouts, exerciseId) {
     if (!workouts || !exerciseId) {
-        return { last: null, max: null, delta: null }
+        return { last: null, max: null, delta: null, bestWeight: 0, bestE1RM: 0 }
     }
 
     const exWorkouts = workouts.filter((w) => w.exercise_id === exerciseId)
     if (!exWorkouts.length) {
-        return { last: null, max: null, delta: null }
+        return { last: null, max: null, delta: null, bestWeight: 0, bestE1RM: 0 }
     }
 
     const sorted = [...exWorkouts].sort(
@@ -358,7 +358,184 @@ export function getExerciseHistoryStats(workouts, exerciseId) {
               (sorted[1].weight || 0) * (sorted[1].reps || 0)
             : null
 
-    return { last, max, delta }
+    let bestWeight = 0
+    let bestE1RM = 0
+    exWorkouts.forEach((w) => {
+        const weight = Number(w.weight) || 0
+        const reps = Number(w.reps) || 0
+        if (weight > bestWeight) bestWeight = weight
+        const e1rm = calculate1RM(weight, reps)
+        if (e1rm > bestE1RM) bestE1RM = e1rm
+    })
+
+    return { last, max, delta, bestWeight, bestE1RM }
+}
+
+/**
+ * Returns total volume & set count for the most recent session of `exerciseId`
+ * strictly before `currentDateStr` (YYYY-MM-DD).
+ */
+export function getLastSessionStats(workouts = [], exerciseId, currentDateStr) {
+    if (!workouts?.length || !exerciseId || !currentDateStr) return null
+
+    const priorByDate = {}
+    workouts.forEach((w) => {
+        if (w.exercise_id !== exerciseId) return
+        const ymd = getWorkoutYMD(w)
+        if (!ymd || ymd >= currentDateStr) return
+        if (!priorByDate[ymd]) priorByDate[ymd] = { totalVolume: 0, setsCount: 0 }
+        priorByDate[ymd].totalVolume +=
+            (Number(w.weight) || 0) * (Number(w.reps) || 0)
+        priorByDate[ymd].setsCount += 1
+    })
+
+    const dates = Object.keys(priorByDate).sort()
+    if (!dates.length) return null
+    const latestDate = dates[dates.length - 1]
+    return {
+        date: latestDate,
+        totalVolume: Math.round(priorByDate[latestDate].totalVolume),
+        setsCount: priorByDate[latestDate].setsCount,
+    }
+}
+
+const TONNAGE_MILESTONES = [
+    10000, 25000, 50000, 100000, 150000, 200000, 300000, 500000, 1000000,
+]
+
+/**
+ * Computes lifetime tonnage milestones, recent PRs, and 30-day 1RM gains.
+ */
+export function computeMilestonesAndPRs(workouts = [], daysWindow = 30) {
+    if (!Array.isArray(workouts) || workouts.length === 0) {
+        return {
+            totalVolume: 0,
+            totalSets: 0,
+            nextMilestone: TONNAGE_MILESTONES[0],
+            kgToNextMilestone: TONNAGE_MILESTONES[0],
+            milestoneProgressPct: 0,
+            recentPRs: [],
+            top30DayGains: [],
+        }
+    }
+
+    let totalVolume = 0
+    workouts.forEach((w) => {
+        totalVolume += (Number(w.weight) || 0) * (Number(w.reps) || 0)
+    })
+    totalVolume = Math.round(totalVolume)
+
+    let nextMilestone = TONNAGE_MILESTONES.find((m) => m > totalVolume)
+    if (!nextMilestone) {
+        nextMilestone = Math.ceil((totalVolume + 1) / 500000) * 500000
+    }
+    const prevMilestoneIdx =
+        TONNAGE_MILESTONES.findIndex((m) => m === nextMilestone) - 1
+    const prevMilestone =
+        prevMilestoneIdx >= 0 ? TONNAGE_MILESTONES[prevMilestoneIdx] : 0
+    const span = nextMilestone - prevMilestone
+    const milestoneProgressPct =
+        span > 0
+            ? Math.min(
+                  100,
+                  Math.max(0, Math.round(((totalVolume - prevMilestone) / span) * 100)),
+              )
+            : 100
+
+    const cutoffDate = new Date()
+    cutoffDate.setDate(cutoffDate.getDate() - daysWindow)
+    const cutoffYMD = toLocalYMD(cutoffDate)
+
+    const chronological = [...workouts].sort(
+        (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0),
+    )
+
+    const runningMax = {} // exerciseId -> { weight, e1rm, seenCount, preWindowE1RM, windowE1RM, name }
+    const recentPRs = []
+
+    chronological.forEach((w) => {
+        const id = w.exercise_id
+        if (!id) return
+        const name = w.exercises?.name || 'Exercise'
+        const weight = Number(w.weight) || 0
+        const reps = Number(w.reps) || 0
+        const e1rm = calculate1RM(weight, reps)
+        const ymd = getWorkoutYMD(w)
+        const inWindow = ymd && ymd >= cutoffYMD
+
+        if (!runningMax[id]) {
+            runningMax[id] = {
+                name,
+                weight,
+                e1rm,
+                seenCount: 1,
+                preWindowE1RM: inWindow ? 0 : e1rm,
+                windowE1RM: inWindow ? e1rm : 0,
+            }
+            return
+        }
+
+        const tracker = runningMax[id]
+        tracker.seenCount += 1
+
+        if (!inWindow) {
+            if (e1rm > tracker.preWindowE1RM) tracker.preWindowE1RM = e1rm
+        } else {
+            if (e1rm > tracker.windowE1RM) tracker.windowE1RM = e1rm
+        }
+
+        if (weight > tracker.weight) {
+            const delta = Math.round((weight - tracker.weight) * 10) / 10
+            tracker.weight = weight
+            if (inWindow) {
+                recentPRs.push({
+                    id: w.id,
+                    exerciseName: name,
+                    type: 'Weight PR',
+                    value: `${weight} kg`,
+                    delta: `+${delta} kg`,
+                    date: ymd,
+                })
+            }
+        } else if (e1rm > tracker.e1rm) {
+            const delta = Math.round((e1rm - tracker.e1rm) * 10) / 10
+            if (inWindow) {
+                recentPRs.push({
+                    id: w.id,
+                    exerciseName: name,
+                    type: '1RM PR',
+                    value: `${e1rm} kg e1RM`,
+                    delta: `+${delta} kg`,
+                    date: ymd,
+                })
+            }
+        }
+
+        if (e1rm > tracker.e1rm) {
+            tracker.e1rm = e1rm
+        }
+    })
+
+    const top30DayGains = Object.values(runningMax)
+        .filter((t) => t.preWindowE1RM > 0 && t.windowE1RM > t.preWindowE1RM)
+        .map((t) => ({
+            exerciseName: t.name,
+            previousE1RM: t.preWindowE1RM,
+            currentE1RM: t.windowE1RM,
+            gain: t.windowE1RM - t.preWindowE1RM,
+        }))
+        .sort((a, b) => b.gain - a.gain)
+        .slice(0, 3)
+
+    return {
+        totalVolume,
+        totalSets: workouts.length,
+        nextMilestone,
+        kgToNextMilestone: Math.max(0, nextMilestone - totalVolume),
+        milestoneProgressPct,
+        recentPRs: recentPRs.reverse().slice(0, 5),
+        top30DayGains,
+    }
 }
 
 /**

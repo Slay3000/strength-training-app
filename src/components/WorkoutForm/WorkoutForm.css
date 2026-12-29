@@ -424,6 +424,29 @@ video {
     transform: translateY(-1px);
 }
 
+.live-pr-preview {
+    margin-top: 6px;
+}
+
+.live-pr-badge.is-pr {
+    display: inline-block;
+    background: rgba(22, 163, 74, 0.14);
+    border: 1px solid rgba(22, 163, 74, 0.35);
+    color: var(--success);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.live-pr-target {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-light);
+    font-variant-numeric: tabular-nums;
+}
+
 /* ================================================
    QUICK STEPPERS ROW
 ================================================= */

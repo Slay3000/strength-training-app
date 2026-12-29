@@ -28,6 +28,7 @@ import {
 } from './utils/muscleStats'
 import { computeTrainingTips } from './utils/tips'
 import { toLocalYMD } from './utils/dateUtils'
+import { calculate1RM } from './utils/fitnessCalc'
 
 // components
 import TopMenu from './components/TopMenu'
@@ -55,6 +56,42 @@ function loadStoredHiddenExercises() {
     }
 }
 
+function loadStoredWeeklyGoal() {
+    const raw = Number(localStorage.getItem('weekly_session_goal'))
+    return raw >= 1 && raw <= 7 ? Math.round(raw) : 3
+}
+
+function getPRCelebrationMessage(newSets, priorWorkouts, exercisesList) {
+    for (const s of newSets) {
+        const prior = priorWorkouts.filter(
+            (w) => w.exercise_id === s.exercise_id,
+        )
+        if (!prior.length) continue
+
+        const exName =
+            s.exercises?.name ||
+            exercisesList.find((e) => e.id === s.exercise_id)?.name ||
+            'Exercise'
+        const priorMaxWeight = Math.max(...prior.map((w) => Number(w.weight) || 0))
+        const priorMaxE1RM = Math.max(
+            ...prior.map((w) => calculate1RM(w.weight, w.reps)),
+        )
+        const w = Number(s.weight) || 0
+        const r = Number(s.reps) || 0
+        const e1rm = calculate1RM(w, r)
+
+        if (w > priorMaxWeight) {
+            const delta = Math.round((w - priorMaxWeight) * 10) / 10
+            return `New Weight PR on ${exName}: ${w} kg (+${delta} kg)!`
+        }
+        if (e1rm > priorMaxE1RM) {
+            const delta = Math.round((e1rm - priorMaxE1RM) * 10) / 10
+            return `New 1RM PR on ${exName}: Est. ${e1rm} kg (+${delta} kg)!`
+        }
+    }
+    return null
+}
+
 export default function App() {
     const { userId: USER_ID, loading } = useAuth()
 
@@ -68,6 +105,7 @@ export default function App() {
     const [bodyweight, setBodyweight] = useState(
         () => Number(localStorage.getItem('bodyweight_kg')) || null,
     )
+    const [weeklyGoal, setWeeklyGoal] = useState(loadStoredWeeklyGoal)
 
     const [tab, setTab] = useState('current')
 
@@ -337,12 +375,14 @@ export default function App() {
         }
 
         if (data) {
+            const prMsg = getPRCelebrationMessage(data, workouts, exercises)
             setWorkouts((prev) => [...data, ...prev])
             setRestTimerTrigger((n) => n + 1)
             addToast(
-                payload.length === 1
-                    ? 'Set logged.'
-                    : `${payload.length} sets logged.`,
+                prMsg ||
+                    (payload.length === 1
+                        ? 'Set logged.'
+                        : `${payload.length} sets logged.`),
                 'success',
             )
         }
@@ -366,10 +406,11 @@ export default function App() {
             return
         }
         if (data) {
+            const prMsg = getPRCelebrationMessage(data, workouts, exercises)
             setWorkouts((prev) => [...data, ...prev])
             setRestTimerTrigger((n) => n + 1)
             addToast(
-                `Repeated: ${lastSet.reps} × ${lastSet.weight} kg`,
+                prMsg || `Repeated: ${lastSet.reps} × ${lastSet.weight} kg`,
                 'success',
             )
         }
@@ -521,7 +562,12 @@ export default function App() {
                     <WorkoutList workouts={workouts} bodyweight={bodyweight} />
                 )}
 
-                {tab === 'summary' && <WorkoutSummary workouts={workouts} />}
+                {tab === 'summary' && (
+                    <WorkoutSummary
+                        workouts={workouts}
+                        weeklyGoal={weeklyGoal}
+                    />
+                )}
 
                 {tab === 'preferences' && (
                     <Preferences
@@ -531,6 +577,8 @@ export default function App() {
                         onBodyweightChange={(val) =>
                             setBodyweight(val ? Number(val) : null)
                         }
+                        weeklyGoal={weeklyGoal}
+                        onWeeklyGoalChange={setWeeklyGoal}
                     />
                 )}
 

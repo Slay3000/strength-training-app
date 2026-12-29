@@ -1,6 +1,10 @@
 import { useMemo, useState, useEffect, useRef } from 'react'
-import { getPRSetIds, getExerciseVolumeTrend } from '../../utils/workoutStats'
-import { getWorkoutYMD } from '../../utils/dateUtils'
+import {
+    getPRSetIds,
+    getExerciseVolumeTrend,
+    getLastSessionStats,
+} from '../../utils/workoutStats'
+import { getWorkoutYMD, toLocalYMD } from '../../utils/dateUtils'
 import PRStatsBox from './PRStatsBox'
 import { Line } from 'react-chartjs-2'
 
@@ -134,6 +138,11 @@ export default function ExerciseCard({
         return getPRSetIds(sets, priorWorkouts)
     }, [sets, workouts, exerciseId])
 
+    const lastSession = useMemo(() => {
+        if (!hideDate || !exerciseId) return null
+        return getLastSessionStats(workouts, exerciseId, toLocalYMD(new Date()))
+    }, [hideDate, workouts, exerciseId])
+
     return (
         <div className="exercise-card">
             <div className="exercise-header" onClick={onToggle}>
@@ -153,6 +162,35 @@ export default function ExerciseCard({
 
             {!collapsed && (
                 <>
+                    {hideDate && lastSession && (
+                        <div
+                            className={`session-challenge-bar${
+                                todayLoad > lastSession.totalVolume
+                                    ? ' is-beaten'
+                                    : ''
+                            }`}
+                        >
+                            {todayLoad > lastSession.totalVolume ? (
+                                <span>
+                                    Beat last session (+
+                                    {(
+                                        todayLoad - lastSession.totalVolume
+                                    ).toLocaleString()}{' '}
+                                    kg)
+                                </span>
+                            ) : (
+                                <span>
+                                    {(
+                                        lastSession.totalVolume - todayLoad
+                                    ).toLocaleString()}{' '}
+                                    kg to beat last session (
+                                    {lastSession.totalVolume.toLocaleString()}{' '}
+                                    kg)
+                                </span>
+                            )}
+                        </div>
+                    )}
+
                     {sets.map((s, idx) => {
                         const isWeightPR = weightPRSetIds.has(s.id)
                         const isE1RMPR = e1RMPRSetIds.has(s.id)

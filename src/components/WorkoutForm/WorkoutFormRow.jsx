@@ -1,3 +1,5 @@
+import { calculate1RM, getMinRepsFor1RM } from '../../utils/fitnessCalc'
+
 // Single exercise row within WorkoutForm (selector + dropdown + stats + reps/weight + steppers)
 export default function WorkoutFormRow({
     row,
@@ -115,6 +117,63 @@ export default function WorkoutFormRow({
                             </button>
                         </div>
                     )}
+                    {(stats?.bestWeight > 0 || stats?.bestE1RM > 0) &&
+                        (() => {
+                            const w = Number(row.weight) || 0
+                            const r = Number(row.reps) || 0
+                            if (w <= 0) return null
+
+                            const minReps = getMinRepsFor1RM(w, stats.bestE1RM)
+                            if (r > 0) {
+                                const liveE1RM = calculate1RM(w, r)
+                                if (
+                                    stats.bestWeight > 0 &&
+                                    w > stats.bestWeight
+                                ) {
+                                    const delta =
+                                        Math.round((w - stats.bestWeight) * 10) /
+                                        10
+                                    return (
+                                        <div className="live-pr-preview">
+                                            <span className="live-pr-badge is-pr">
+                                                New Weight PR (+{delta} kg)
+                                            </span>
+                                        </div>
+                                    )
+                                }
+                                if (
+                                    stats.bestE1RM > 0 &&
+                                    liveE1RM > stats.bestE1RM
+                                ) {
+                                    return (
+                                        <div className="live-pr-preview">
+                                            <span className="live-pr-badge is-pr">
+                                                New 1RM PR (Est. {liveE1RM} kg)
+                                            </span>
+                                        </div>
+                                    )
+                                }
+                                return (
+                                    <div className="live-pr-preview">
+                                        <span className="live-pr-target">
+                                            Est. 1RM: {liveE1RM} kg
+                                            {minReps
+                                                ? ` · ${minReps} reps @ ${w} kg for 1RM PR`
+                                                : ''}
+                                        </span>
+                                    </div>
+                                )
+                            }
+
+                            if (!minReps) return null
+                            return (
+                                <div className="live-pr-preview">
+                                    <span className="live-pr-target">
+                                        Target: {minReps} reps @ {w} kg for 1RM PR
+                                    </span>
+                                </div>
+                            )
+                        })()}
                 </div>
             </div>
 

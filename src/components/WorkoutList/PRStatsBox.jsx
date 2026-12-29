@@ -1,6 +1,10 @@
 import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
-import { calculate1RM, calculateWilks } from '../../utils/fitnessCalc'
+import {
+    calculate1RM,
+    calculateWilks,
+    getStrengthTier,
+} from '../../utils/fitnessCalc'
 import { getWorkoutYMD } from '../../utils/dateUtils'
 import { exerciseLineOptions } from '../../utils/chartOptions'
 
@@ -60,6 +64,8 @@ export default function PRStatsBox({
     }, [exerciseId, workouts, exerciseName])
 
     const wilksScore = bodyweight && setPR ? calculateWilks(bodyweight, setPR) : null
+    const strengthTier =
+        bodyweight && setPR ? getStrengthTier(bodyweight, setPR) : null
 
     return (
         <div className="pr-box">
@@ -114,6 +120,28 @@ export default function PRStatsBox({
                     </span>
                 )}
             </div>
+
+            {strengthTier && (
+                <div className="strength-tier-block">
+                    <div className="strength-tier-header">
+                        <span>
+                            <strong>Rank:</strong> {strengthTier.rank} (
+                            {strengthTier.ratio}× BW)
+                        </span>
+                        <span className="strength-tier-next">
+                            {strengthTier.nextRank
+                                ? `+${strengthTier.kgToNext} kg to ${strengthTier.nextRank} (${strengthTier.nextRatio}×)`
+                                : 'Top tier achieved'}
+                        </span>
+                    </div>
+                    <div className="strength-tier-track">
+                        <div
+                            className="strength-tier-fill"
+                            style={{ width: `${strengthTier.progressPct}%` }}
+                        />
+                    </div>
+                </div>
+            )}
 
             {/* 1PR / Est. 1RM Graph */}
             {sortedDates.length > 0 && (
