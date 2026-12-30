@@ -124,9 +124,14 @@ export default function PRStatsBox({
             {strengthTier && (
                 <div className="strength-tier-block">
                     <div className="strength-tier-header">
-                        <span>
-                            <strong>Rank:</strong> {strengthTier.rank} (
-                            {strengthTier.ratio}× BW)
+                        <span className="strength-tier-title">
+                            <strong>Rank:</strong>{' '}
+                            <span className="strength-rank-pill">
+                                {strengthTier.rank}
+                            </span>
+                            <span className="strength-bw-ratio">
+                                {strengthTier.ratio}× BW
+                            </span>
                         </span>
                         <span className="strength-tier-next">
                             {strengthTier.nextRank

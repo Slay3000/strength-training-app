@@ -170,24 +170,54 @@ export default function ExerciseCard({
                                     : ''
                             }`}
                         >
-                            {todayLoad > lastSession.totalVolume ? (
-                                <span>
-                                    Beat last session (+
-                                    {(
-                                        todayLoad - lastSession.totalVolume
-                                    ).toLocaleString()}{' '}
-                                    kg)
+                            <div className="session-challenge-top">
+                                {todayLoad > lastSession.totalVolume ? (
+                                    <span className="session-challenge-label">
+                                        Beat last session (+
+                                        {(
+                                            todayLoad - lastSession.totalVolume
+                                        ).toLocaleString()}{' '}
+                                        kg)
+                                    </span>
+                                ) : (
+                                    <span className="session-challenge-label">
+                                        {(
+                                            lastSession.totalVolume - todayLoad
+                                        ).toLocaleString()}{' '}
+                                        kg to beat last session (
+                                        {lastSession.totalVolume.toLocaleString()}{' '}
+                                        kg)
+                                    </span>
+                                )}
+                                <span className="session-challenge-pct">
+                                    {lastSession.totalVolume > 0
+                                        ? `${Math.round(
+                                              (todayLoad /
+                                                  lastSession.totalVolume) *
+                                                  100,
+                                          )}%`
+                                        : '100%'}
                                 </span>
-                            ) : (
-                                <span>
-                                    {(
-                                        lastSession.totalVolume - todayLoad
-                                    ).toLocaleString()}{' '}
-                                    kg to beat last session (
-                                    {lastSession.totalVolume.toLocaleString()}{' '}
-                                    kg)
-                                </span>
-                            )}
+                            </div>
+                            <div className="session-challenge-track">
+                                <div
+                                    className="session-challenge-fill"
+                                    style={{
+                                        width: `${
+                                            lastSession.totalVolume > 0
+                                                ? Math.min(
+                                                      100,
+                                                      Math.round(
+                                                          (todayLoad /
+                                                              lastSession.totalVolume) *
+                                                              100,
+                                                      ),
+                                                  )
+                                                : 100
+                                        }%`,
+                                    }}
+                                />
+                            </div>
                         </div>
                     )}
 

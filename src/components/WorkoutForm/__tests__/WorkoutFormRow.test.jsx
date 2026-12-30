@@ -117,7 +117,8 @@ describe('WorkoutFormRow Component', () => {
             />,
         )
 
-        expect(screen.getByText(/Est\. 1RM: 93 kg/i)).toBeInTheDocument()
+        expect(screen.getByText(/Est\. 1RM:/i)).toBeInTheDocument()
+        expect(screen.getByText('93 kg')).toBeInTheDocument()
         expect(screen.getByText(/for 1RM PR/i)).toBeInTheDocument()
 
         rerender(

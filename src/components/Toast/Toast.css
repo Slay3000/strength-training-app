@@ -41,6 +41,38 @@
     border-left-color: var(--warning);
 }
 
+.toast-pr {
+    border-left-color: #f59e0b;
+    background: linear-gradient(
+        135deg,
+        var(--bg-card) 0%,
+        rgba(245, 158, 11, 0.12) 100%
+    );
+    border-color: rgba(245, 158, 11, 0.38);
+    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.18);
+}
+
+.toast-pr-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid #f59e0b;
+    color: #d97706;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+    .toast-pr-pill {
+        color: #fbbf24;
+    }
+}
+
 .toast-message {
     flex: 1;
     min-width: 0;

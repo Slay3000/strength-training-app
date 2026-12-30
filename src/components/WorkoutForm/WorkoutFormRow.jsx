@@ -155,12 +155,14 @@ export default function WorkoutFormRow({
                                 }
                                 return (
                                     <div className="live-pr-preview">
-                                        <span className="live-pr-target">
-                                            Est. 1RM: {liveE1RM} kg
-                                            {minReps
-                                                ? ` · ${minReps} reps @ ${w} kg for 1RM PR`
-                                                : ''}
+                                        <span className="live-pr-chip">
+                                            Est. 1RM: <strong>{liveE1RM} kg</strong>
                                         </span>
+                                        {minReps && (
+                                            <span className="live-pr-target-chip">
+                                                {minReps} reps @ {w} kg for 1RM PR
+                                            </span>
+                                        )}
                                     </div>
                                 )
                             }
@@ -168,7 +170,7 @@ export default function WorkoutFormRow({
                             if (!minReps) return null
                             return (
                                 <div className="live-pr-preview">
-                                    <span className="live-pr-target">
+                                    <span className="live-pr-target-chip">
                                         Target: {minReps} reps @ {w} kg for 1RM PR
                                     </span>
                                 </div>

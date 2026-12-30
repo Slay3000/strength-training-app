@@ -425,25 +425,51 @@ video {
 }
 
 .live-pr-preview {
-    margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
 }
 
 .live-pr-badge.is-pr {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     background: rgba(22, 163, 74, 0.14);
-    border: 1px solid rgba(22, 163, 74, 0.35);
+    border: 1px solid rgba(22, 163, 74, 0.38);
     color: var(--success);
     font-size: 0.78rem;
     font-weight: 700;
-    padding: 3px 9px;
+    padding: 4px 10px;
     border-radius: 999px;
+    box-shadow: 0 1px 4px rgba(22, 163, 74, 0.12);
+    font-variant-numeric: tabular-nums;
 }
 
-.live-pr-target {
-    display: inline-block;
-    font-size: 0.78rem;
+.live-pr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.76rem;
     font-weight: 500;
-    color: var(--text-light);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.live-pr-target-chip {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(37, 99, 235, 0.08);
+    border: 1px solid rgba(37, 99, 235, 0.22);
+    color: var(--primary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
     font-variant-numeric: tabular-nums;
 }
 

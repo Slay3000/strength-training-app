@@ -37,31 +37,61 @@ function loadStoredEndTime() {
     return raw
 }
 
-function notifyTimerComplete() {
+function getAudioContext(existingCtx) {
+    if (existingCtx) return existingCtx
+    const AudioCtx =
+        typeof window !== 'undefined' &&
+        (window.AudioContext || window.webkitAudioContext)
+    return AudioCtx ? new AudioCtx() : null
+}
+
+function unlockAudioContext(audioCtxRef) {
+    try {
+        const ctx = getAudioContext(audioCtxRef.current)
+        if (!ctx) return
+        audioCtxRef.current = ctx
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            ctx.resume().catch(() => {})
+        }
+        if (typeof ctx.createBuffer === 'function') {
+            const buffer = ctx.createBuffer(1, 1, 22050)
+            const source = ctx.createBufferSource()
+            source.buffer = buffer
+            source.connect(ctx.destination)
+            source.start(0)
+        }
+    } catch {
+        // Ignore audio unlock errors
+    }
+}
+
+function notifyTimerComplete(audioCtxRef) {
+    let vibrated = false
     try {
         if (
             typeof navigator !== 'undefined' &&
             typeof navigator.vibrate === 'function'
         ) {
-            navigator.vibrate([250, 120, 250, 120, 400])
+            vibrated = navigator.vibrate([250, 120, 250, 120, 400]) !== false
         }
     } catch {
         // Ignore vibration errors on unsupported environments
     }
 
     try {
-        const AudioCtx =
-            typeof window !== 'undefined' &&
-            (window.AudioContext || window.webkitAudioContext)
-        if (!AudioCtx) return
+        const ctx = getAudioContext(audioCtxRef?.current)
+        if (!ctx) return vibrated
+        if (audioCtxRef) audioCtxRef.current = ctx
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            ctx.resume().catch(() => {})
+        }
 
-        const ctx = new AudioCtx()
         const playTone = (freq, startOffset, durationSec) => {
             const osc = ctx.createOscillator()
             const gain = ctx.createGain()
             osc.type = 'sine'
             osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset)
-            gain.gain.setValueAtTime(0.15, ctx.currentTime + startOffset)
+            gain.gain.setValueAtTime(0.22, ctx.currentTime + startOffset)
             gain.gain.exponentialRampToValueAtTime(
                 0.001,
                 ctx.currentTime + startOffset + durationSec,
@@ -72,11 +102,13 @@ function notifyTimerComplete() {
             osc.stop(ctx.currentTime + startOffset + durationSec)
         }
 
-        playTone(880, 0, 0.18)
-        playTone(1046.5, 0.22, 0.25)
+        playTone(880, 0, 0.2)
+        playTone(1046.5, 0.24, 0.3)
     } catch {
         // Ignore audio errors when autoplay/AudioContext is blocked
     }
+
+    return vibrated
 }
 
 export default function RestTimer({ triggerKey = 0 }) {
@@ -101,8 +133,14 @@ export default function RestTimer({ triggerKey = 0 }) {
     const prevTriggerRef = useRef(triggerKey)
     const completedFiredRef = useRef(false)
     const wakeLockRef = useRef(null)
+    const audioCtxRef = useRef(null)
+
+    const supportsVibrate =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.vibrate === 'function'
 
     const startWithSeconds = useCallback((secs) => {
+        unlockAudioContext(audioCtxRef)
         const safeSecs = Math.max(1, secs)
         const targetEnd = Date.now() + safeSecs * 1000
         endTimeRef.current = targetEnd
@@ -124,7 +162,7 @@ export default function RestTimer({ triggerKey = 0 }) {
             setFinished(true)
             if (!completedFiredRef.current) {
                 completedFiredRef.current = true
-                notifyTimerComplete()
+                notifyTimerComplete(audioCtxRef)
             }
             return
         }
@@ -393,7 +431,24 @@ export default function RestTimer({ triggerKey = 0 }) {
                             />
                             Keep screen awake
                         </label>
+
+                        <button
+                            type="button"
+                            className="rest-btn"
+                            onClick={() => {
+                                unlockAudioContext(audioCtxRef)
+                                notifyTimerComplete(audioCtxRef)
+                            }}
+                        >
+                            Test Alert
+                        </button>
                     </div>
+
+                    {!supportsVibrate && (
+                        <div className="rest-vibrate-note">
+                            Vibration is unsupported on this browser (such as iOS Safari); sound chime will play instead.
+                        </div>
+                    )}
                 </div>
             )}
         </div>

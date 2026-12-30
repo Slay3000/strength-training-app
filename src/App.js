@@ -383,7 +383,7 @@ export default function App() {
                     (payload.length === 1
                         ? 'Set logged.'
                         : `${payload.length} sets logged.`),
-                'success',
+                prMsg ? 'pr' : 'success',
             )
         }
         return true
@@ -411,7 +411,7 @@ export default function App() {
             setRestTimerTrigger((n) => n + 1)
             addToast(
                 prMsg || `Repeated: ${lastSet.reps} × ${lastSet.weight} kg`,
-                'success',
+                prMsg ? 'pr' : 'success',
             )
         }
     }

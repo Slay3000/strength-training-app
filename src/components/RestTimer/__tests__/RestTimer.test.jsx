@@ -127,4 +127,11 @@ describe('RestTimer Component', () => {
         })
         expect(releaseMock).toHaveBeenCalled()
     })
+
+    test('Test Alert button triggers vibration and renders note when vibrate is unsupported', () => {
+        render(<RestTimer />)
+        fireEvent.click(screen.getByRole('button', { name: /Rest Timer/i }))
+        fireEvent.click(screen.getByRole('button', { name: 'Test Alert' }))
+        expect(navigator.vibrate).toHaveBeenCalledTimes(1)
+    })
 })

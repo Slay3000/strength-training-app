@@ -165,3 +165,10 @@
     accent-color: var(--primary);
     margin: 0;
 }
+
+.rest-vibrate-note {
+    flex: 1 1 100%;
+    font-size: 0.76rem;
+    color: var(--text-light);
+    line-height: 1.35;
+}

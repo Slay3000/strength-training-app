@@ -7,6 +7,9 @@ export default function ToastContainer({ toasts = [], onDismiss }) {
         <div className="toast-container" role="status" aria-live="polite">
             {toasts.map((toast) => (
                 <div key={toast.id} className={`toast-item toast-${toast.type || 'info'}`}>
+                    {toast.type === 'pr' && (
+                        <span className="toast-pr-pill">PR</span>
+                    )}
                     <span className="toast-message">{toast.message}</span>
                     <button
                         type="button"
