@@ -1,13 +1,13 @@
 {
   "files": {
-    "main.css": "/strength-training-app/static/css/main.45fe83a4.css",
-    "main.js": "/strength-training-app/static/js/main.bf1343f5.js",
+    "main.css": "/strength-training-app/static/css/main.0b6be998.css",
+    "main.js": "/strength-training-app/static/js/main.f90b35ee.js",
     "index.html": "/strength-training-app/index.html",
-    "main.45fe83a4.css.map": "/strength-training-app/static/css/main.45fe83a4.css.map",
-    "main.bf1343f5.js.map": "/strength-training-app/static/js/main.bf1343f5.js.map"
+    "main.0b6be998.css.map": "/strength-training-app/static/css/main.0b6be998.css.map",
+    "main.f90b35ee.js.map": "/strength-training-app/static/js/main.f90b35ee.js.map"
   },
   "entrypoints": [
-    "static/css/main.45fe83a4.css",
-    "static/js/main.bf1343f5.js"
+    "static/css/main.0b6be998.css",
+    "static/js/main.f90b35ee.js"
   ]
 }
